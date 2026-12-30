@@ -50,7 +50,7 @@ export function analyzeRows(rows:DataRow[],threshold:number):AnalysisResult{
  const below=rows.filter(r=>r.value<threshold).sort((a,b)=>a.value-b.value);
  const bandDefs=[["90–100",90,101],["75–89",75,90],["50–74",50,75],["أقل من 50",-1e9,50]];
  const bands=bandDefs.map(([label,lo,hi]:any)=>{const count=vals.filter(v=>v>=lo&&v<hi).length;return{label,count,percent:vals.length?count/vals.length*100:0}});
- const gaps=rows.filter(r=>r.target!==undefined).map(r=>({label:r.label,gap:(r.target as number)-r.value})).sort((a,b)=>b.gap-a.gap);
+ const gaps=rows.filter(r=>r.target!==undefined).map(r=>({label:r.label,gap:r.value-(r.target as number)})).sort((a,b)=>a.gap-b.gap);
  const recommendations=below.slice(0,8).map(r=>`${r.label}: معالجة مركزة لرفع النتيجة من ${r.value}% إلى ${threshold}% على الأقل، بمسؤول وموعد وشاهد قياس.`);
  if(!recommendations.length&&rows.length)recommendations.push("جميع العناصر بلغت المستهدف؛ حافظ على الممارسة ووثق الشواهد وشارك الخبرة.");
  return{count:rows.length,average:avg,median,sd,min:sorted[0]??0,max:sorted.at(-1)??0,passRate:vals.length?vals.filter(v=>v>=threshold).length/vals.length*100:0,below,ranked:[...rows].sort((a,b)=>b.value-a.value),bands,gaps,level:levelOf(avg),recommendations};

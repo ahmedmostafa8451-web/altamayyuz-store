@@ -50,6 +50,8 @@ export interface BuiltReport {
 }
 
 const fmt = (n: number) => (Number.isFinite(n) ? n.toFixed(4).replace(/\.?0+$/, "") : "0");
+// Gap sign: result minus target, so 100 vs target 90 shows +10 and 80 vs 90 shows -10.
+const fmtGap = (value: number, target: number) => { const g = value - target; return g > 0 ? `+${fmt(g)}` : fmt(g); };
 
 export function buildReport(
   kind: ReportKind,
@@ -76,7 +78,7 @@ export function buildReport(
       row.label,
       fmt(row.value),
       fmt(row.target ?? threshold),
-      fmt((row.target ?? threshold) - row.value),
+      fmtGap(row.value, row.target ?? threshold),
       levelOf(row.value),
     ]),
   };
@@ -103,7 +105,7 @@ export function buildReport(
           head: dataTable.head,
           rows: r.below.map((row) => [
             row.label, fmt(row.value), fmt(row.target ?? threshold),
-            fmt((row.target ?? threshold) - row.value), levelOf(row.value),
+            fmtGap(row.value, row.target ?? threshold), levelOf(row.value),
           ]),
         },
       };
@@ -128,7 +130,7 @@ export function buildReport(
           head: ["الترتيب", ...dataTable.head],
           rows: r.ranked.map((row, i) => [
             String(i + 1), row.label, fmt(row.value), fmt(row.target ?? threshold),
-            fmt((row.target ?? threshold) - row.value), levelOf(row.value),
+            fmtGap(row.value, row.target ?? threshold), levelOf(row.value),
           ]),
         },
       };

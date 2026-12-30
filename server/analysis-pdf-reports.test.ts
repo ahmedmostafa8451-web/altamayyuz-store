@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { overallFromReportText, overallFromTokens, pairIndicatorTokens, parseExternalEvaluationIndicators, type OcrToken } from "../shared/analysis";
 import { REPORT_TYPES, buildReport, reportToCsv, reportToText, reportToWordHtml } from "../shared/analysisReports";
-import { ANALYSIS_TOOLS, EXAMPLE, parseRows } from "../shared/analysisTools";
+import { ANALYSIS_TOOLS, EXAMPLE, analyzeRows, parseRows } from "../shared/analysisTools";
 
 const tok = (text: string, y: number): OcrToken => ({ text, x: 0, y, width: 80, height: 30, confidence: 95 });
 
@@ -95,5 +95,23 @@ describe("report output menu", () => {
     expect(reportToCsv(report)).toContain("61.9775");
     expect(reportToWordHtml(report)).toContain('dir="rtl"');
     expect(reportToWordHtml(report)).toContain("87.75");
+  });
+
+  it("gap sign is result minus target: 100 vs 90 is +10, 80 vs 90 is -10", () => {
+    const gapRows = [
+      { label: "فوق", value: 100, target: 90 },
+      { label: "دون", value: 80, target: 90 },
+      { label: "تمام", value: 90, target: 90 },
+    ];
+    const result = analyzeRows(gapRows, 90);
+    expect(result.gaps).toEqual([
+      { label: "دون", gap: -10 },
+      { label: "تمام", gap: 0 },
+      { label: "فوق", gap: 10 },
+    ]);
+    const ranking = buildReport("ranking-gaps", tool, gapRows, 90, meta);
+    expect(ranking.table.rows.map((r) => r[4])).toEqual(["+10", "0", "-10"]);
+    const below = buildReport("below-target", tool, gapRows, 90, meta);
+    expect(below.table.rows.map((r) => r[3])).toEqual(["-10"]);
   });
 });
