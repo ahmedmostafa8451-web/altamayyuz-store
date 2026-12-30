@@ -11,6 +11,6 @@ describe("operations plan bundle", () => {
     expect(homeSource).toContain('title: "مجمع الخطة التشغيلية ومتابعة التنفيذ والبرامج"');
     expect(homeSource).toContain('category: "مجمعات خاصة"');
     expect(homeSource).toContain('price: 500');
-    expect(homeSource).toContain('setActiveCategory("مجمعات خاصة")');
+    expect(homeSource).toContain('openGroupView("category", "مجمعات خاصة")');
   });
 });

@@ -11,7 +11,7 @@ describe("self evaluation bundle", () => {
     expect(homeSource).toContain('title: "مجمع التقويم الذاتي"');
     expect(homeSource).toContain('category: "مجمعات خاصة"');
     expect(homeSource).toContain('price: 450');
-    expect(homeSource).toContain('setActiveCategory("مجمعات خاصة")');
+    expect(homeSource).toContain('openGroupView("category", "مجمعات خاصة")');
   });
 });
 

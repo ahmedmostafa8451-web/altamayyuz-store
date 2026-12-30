@@ -54,7 +54,7 @@ export const appRouter = router({
     upload: adminProcedure
       .input(z.object({
         productId: z.number().int().positive(),
-        fileName: z.string().regex(/^[^/\\\\]+\.(docx?)$/i),
+        fileName: z.string().regex(/^[^/\\\\]+\.(docx?|pdf)$/i),
         mimeType: z.enum(["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword", "application/pdf"]),
         base64: z.string().min(100).max(11_500_000),
         previewText: z.string().max(4000).optional(),

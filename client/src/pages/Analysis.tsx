@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, BarChart3, CheckCircle2, ShieldAlert, GraduationCap, ClipboardList, ScanLine, FileBarChart, IdCard, Target, RefreshCcw, Brain, Sparkles, Scale, School, Compass, GitCompareArrows, ListOrdered, Hammer, Eye, Landmark, TrendingUp, FileCheck2, Search, X, ExternalLink } from "lucide-react";
 import { Link } from "wouter";
-import { KNOWN_GOOD, exportIndicators, importIndicators, parseIndicators, validateSelfEvaluation } from "@shared/analysis";
+import { KNOWN_GOOD, exportIndicators, importIndicators, mean, normalizeDigits, parseIndicators, validateSelfEvaluation } from "@shared/analysis";
 
 const groups = [
   { title: "نتائج الطلاب والاختبارات", tools: ["تحليل نتائج الطلاب", "تحليل الاختبار التشخيصي", "تحليل نتائج اختبارات ZipGrade", "تحليل نتائج الاختبارات"] },
@@ -11,6 +11,16 @@ const groups = [
 ];
 
 const TOOL_ICONS = [GraduationCap, ClipboardList, ScanLine, FileBarChart, IdCard, Target, RefreshCcw, Brain, Sparkles, Scale, FileBarChart, School, Compass, GitCompareArrows, ListOrdered, Sparkles, ListOrdered, Hammer, Eye, Landmark, TrendingUp, FileCheck2, ClipboardList];
+const TOOL_KEYS: Record<string, string> = {
+  "تحليل نتائج الطلاب": "student-results", "تحليل الاختبار التشخيصي": "diagnostic", "تحليل نتائج اختبارات ZipGrade": "zipgrade", "تحليل نتائج الاختبارات": "exam-results",
+  "تحليل بطاقة نافس": "nafes", "مستهدفات نافس": "nafes-targets", "محلل انعكاس نافس على نواتج التعلم": "nafes-reflection", "تحليل بطاقة القدرات والتحصيلي": "qudrat",
+  "منصة متقدمة لتحليل بطاقة القدرات والتحصيلي مع خطة التحسين": "qudrat-advanced", "تحليل نتائج الاختبارات المعيارية": "standardized-results",
+  "تحليل تقرير التقويم المدرسي": "eval-report", "تحليل واقع المدرسة": "school-reality", "بوصلة التميز لتحليل التقرير المدرسي": "compass", "الفجوات والفروق بين تقريرين": "gaps",
+  "خطط التحسين على غرار الشكل الرسمي بمنصة تميز": "tamayoz", "خطة التحسين الذكية بالقالب الجديد": "plan-new", "ترتيب مؤشرات تقرير التقويم": "rank-indicators",
+  "بناء خطة التحسين الذكية من التقرير": "build-plan", "توليد خطة الممارسات الإشرافية": "supervisory", "بنك خطط التحسين الذكية": "plan-bank",
+  "الممارسات الإشرافية الذكية لمؤشرات الانطلاق والتهيئة": "supervisory-low", "توليد خطة تحسين استمارة البناء": "build-form",
+  "استمارة تنفيذ خطة التحسين في مجالات الممارسات الإشرافية": "execution-form",
+};
 const ALL_TOOLS = groups.flatMap((g) => g.tools.map((name) => ({ name, group: g.title })));
 
 export default function Analysis() {
@@ -19,6 +29,17 @@ export default function Analysis() {
   const [query, setQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState("الكل");
   const [selected, setSelected] = useState<string | null>(null);
+  const [toolResult, setToolResult] = useState<string | null>(null);
+  const analyzeFile = async (f: File) => {
+    const raw = await f.text().catch(() => "");
+    const indicators = parseIndicators(raw);
+    const numbers = (normalizeDigits(raw).match(/\d{1,3}(?:\.\d+)?\s*%/g) ?? []).map((x) => Number(x.replace("%", ""))).filter((n) => n >= 0 && n <= 100);
+    const values = indicators.length ? indicators.map((i) => i.percent) : numbers;
+    if (!values.length) { setToolResult(`تعذر استخراج أرقام من «${f.name}». جرّب ملف CSV أو نص أو JSON، أو افتح المنصة كاملة لرفع PDF/Excel.`); return; }
+    const below = indicators.filter((i) => i.percent < 90);
+    setToolResult(`تم تحليل «${f.name}» بأداة ${selected}: ${values.length} قيمة/مؤشر، المتوسط ${mean(values).toFixed(2)}%، الأعلى ${Math.max(...values)}%، الأدنى ${Math.min(...values)}%${below.length ? `، دون 90: ${below.map((i) => `${i.code} (${i.percent}%)`).join("، ")}` : ""}.`);
+    if (indicators.length) setText(indicators.map((i) => `${i.code} ${i.percent}%`).join("\n"));
+  };
   const visibleTools = ALL_TOOLS.map((t, i) => ({ ...t, index: i })).filter((t) => (groupFilter === "الكل" || t.group === groupFilter) && (!query.trim() || t.name.includes(query.trim())));
   const result = useMemo(() => validateSelfEvaluation(Number(overall) || 0, parseIndicators(text)), [overall, text]);
   return (
@@ -50,11 +71,13 @@ export default function Analysis() {
           </div>
           {visibleTools.length === 0 && <div className="empty-state">لا أدوات مطابقة للبحث.</div>}
           {selected && <div className="tool-viewer">
-            <div className="tool-viewer-head"><h2>{selected}</h2><div><a className="outline-button" href={`/analysis-tools/index.html#tool=${encodeURIComponent(selected)}`} target="_blank" rel="noreferrer"><ExternalLink size={15} /> فتح في نافذة مستقلة</a><button className="icon-button" onClick={() => setSelected(null)} aria-label="إغلاق الأداة"><X size={18} /></button></div></div>
-            <iframe key={selected} title={selected} src={`/analysis-tools/index.html#tool=${encodeURIComponent(selected)}`} className="analysis-frame" />
+            <div className="tool-viewer-head"><h2>{selected}</h2><div><a className="outline-button" href={`/analysis-tools/index.html#tool=${TOOL_KEYS[selected] ?? ""}`} target="_blank" rel="noreferrer"><ExternalLink size={15} /> فتح في نافذة مستقلة</a><button className="icon-button" onClick={() => setSelected(null)} aria-label="إغلاق الأداة"><X size={18} /></button></div></div>
+            <div className="analysis-io"><label className="primary-button">ارفع ملفًا لتحليله بهذه الأداة<input type="file" accept=".csv,.txt,.json,.xlsx,.docx,.pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) analyzeFile(f); }} /></label></div>
+            {toolResult && <div className="analysis-ok"><CheckCircle2 size={18} /><span>{toolResult}</span></div>}
+            <iframe key={selected} title={selected} src={`/analysis-tools/index.html#tool=${TOOL_KEYS[selected] ?? ""}`} className="analysis-frame" />
           </div>}
         </section>
-        <section className="analysis-check">
+        {selected?.includes("خطط التحسين") && <section className="analysis-check">
           <h2><ShieldAlert size={20} /> تحقق قراءة تقرير التقويم الذاتي</h2>
           <p>لا تُعتمد أي قراءة آلية قبل التحقق: النتيجة المعروفة 93% «التميز»، 49 مؤشرًا، وأربعة فقط دون 90. الصق المؤشرات المستخرجة بصيغة «الرمز النسبة%» للتحقق الحسابي.</p>
           <label>النسبة العامة %<input value={overall} onChange={(e) => setOverall(e.target.value)} inputMode="decimal" /></label>
@@ -68,7 +91,7 @@ export default function Analysis() {
             {result.valid ? <CheckCircle2 size={18} /> : <ShieldAlert size={18} />}
             <span>المستوى: {result.level} · المؤشرات المدخلة: {result.count} · دون 90: {result.below90.map((i) => `${i.code} (${i.percent}%)`).join("، ") || "لا شيء"}{result.problems.length ? ` · تنبيه: ${result.problems.join("؛ ")}` : ""}</span>
           </div>
-        </section>
+        </section>}
       </main>
     </div>
   );

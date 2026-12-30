@@ -11,7 +11,7 @@ describe("ISO catalog path", () => {
   it("contains ISO products and a real category navigation action", () => {
     expect(homeSource).toContain('label: "ملفات ISO", icon: "07", count: "3 ملفات"');
     expect(homeSource).toContain('category: "ملفات ISO"');
-    expect(homeSource).toContain('setActiveCategory("ملفات ISO")');
+    expect(homeSource).toContain('openGroupView("category", "ملفات ISO")');
     expect(homeSource).not.toContain("سيتم تجهيز ملفات ISO قريبًا");
   });
 

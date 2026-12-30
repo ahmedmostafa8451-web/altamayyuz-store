@@ -1,20 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, FilePlus2, LayoutDashboard, Loader2, Package, ShieldCheck, Upload, XCircle } from "lucide-react";
 import { Link } from "wouter";
 import { products } from "./Home";
 import { trpc } from "@/lib/trpc";
-import { startLogin } from "@/const";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 const formatSize = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(2)} ميجابايت`;
 
 export default function Admin() {
   const { user, loading, isAuthenticated } = useAuth();
-  const authError = new URLSearchParams(window.location.search).get("authError");
-  const retryLogin = () => {
-    window.history.replaceState({}, "", "/admin");
-    startLogin("/admin");
-  };
   const files = trpc.files.list.useQuery(undefined, { enabled: Boolean(user?.role === "admin") });
   const upload = trpc.files.upload.useMutation({ onSuccess: () => files.refetch() });
   const [productId, setProductId] = useState(String(products[0]?.id ?? 1));
@@ -24,9 +18,23 @@ export default function Admin() {
 
   const fileByProduct = useMemo(() => new Map((files.data ?? []).map((item) => [item.productId, item])), [files.data]);
 
-  if (loading) return <div dir="rtl" className="admin-gate"><Loader2 className="spin" size={24} /> جارٍ التحقق من صلاحية الدخول...</div>;
-  if (!isAuthenticated) return <div dir="rtl" className="admin-gate"><XCircle size={34} /><h1>{authError === "missing" ? "انتهت محاولة تسجيل الدخول" : "تسجيل الدخول مطلوب"}</h1><p>{authError === "missing" ? "لم تصل معاملات المصادقة من بوابة الدخول. ابدأ محاولة جديدة من الزر أدناه، وسيتم إنشاء جلسة OAuth جديدة." : "سجّل الدخول بحساب مدير متجر التميز للوصول إلى رفع الملفات وإدارة المنتجات."}</p><div className="admin-gate-actions"><button className="primary-button" onClick={authError === "missing" ? retryLogin : () => startLogin("/admin")}>{authError === "missing" ? "إعادة محاولة تسجيل الدخول" : "تسجيل الدخول للوحة الإدارة"}</button><Link href="/" className="outline-button">العودة للمتجر</Link></div></div>;
-  if (user?.role !== "admin") return <div dir="rtl" className="admin-gate"><ShieldCheck size={34} /><h1>لا تملك صلاحية الإدارة</h1><p>هذه الصفحة مخصصة لمدير متجر التميز.</p><Link href="/" className="primary-button">العودة للمتجر</Link></div>;
+  const [configured, setConfigured] = useState<boolean | null>(null);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [authMessage, setAuthMessage] = useState<string | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  useEffect(() => { fetch("/api/admin/status").then((r) => r.json()).then((d) => setConfigured(Boolean(d.configured))).catch(() => setConfigured(true)); }, []);
+  const submitAuth = async () => {
+    setAuthBusy(true); setAuthMessage(null);
+    try {
+      const res = await fetch(configured ? "/api/admin/login" : "/api/admin/setup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "تعذر تسجيل الدخول");
+      window.location.reload();
+    } catch (e) { setAuthMessage(e instanceof Error ? e.message : "تعذر تسجيل الدخول"); setAuthBusy(false); }
+  };
+  if (loading || configured === null) return <div dir="rtl" className="admin-gate"><Loader2 className="spin" size={24} /> جارٍ التحقق من صلاحية الدخول...</div>;
+  if (!isAuthenticated || user?.role !== "admin") return <div dir="rtl" className="admin-gate"><ShieldCheck size={34} /><h1>{configured ? "تسجيل دخول المدير" : "إنشاء حساب المدير"}</h1><p>{configured ? "سجّل الدخول بحساب مدير متجر التميز لرفع الملفات وإدارة المنتجات." : "أول مرة: أنشئ حساب مدير المتجر باسم مستخدم وكلمة مرور من اختيارك، وستدخل لوحة الإدارة مباشرة."}</p><div className="admin-login-form"><label>اسم المستخدم<input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" /></label><label>كلمة المرور<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={configured ? "current-password" : "new-password"} onKeyDown={(e) => { if (e.key === "Enter") submitAuth(); }} /></label>{authMessage && <div className="upload-message error"><XCircle size={17} />{authMessage}</div>}<div className="admin-gate-actions"><button className="primary-button" onClick={submitAuth} disabled={authBusy || !username || !password}>{authBusy ? "جارٍ الدخول..." : configured ? "تسجيل الدخول للوحة الإدارة" : "إنشاء حساب المدير والدخول"}</button><Link href="/" className="outline-button">العودة للمتجر</Link></div></div></div>;
 
   const handleUpload = async () => {
     if (!file) return setMessage("اختر ملف Word أو PDF أولًا.");

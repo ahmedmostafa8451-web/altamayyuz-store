@@ -9,6 +9,7 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { registerCommerceRoutes } from "../commerceRoutes";
+import { registerAdminAuthRoutes } from "../adminAuth";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -38,6 +39,7 @@ async function startServer() {
   registerStorageProxy(app);
   registerOAuthRoutes(app);
   registerCommerceRoutes(app);
+  registerAdminAuthRoutes(app);
   // tRPC API
   app.use(
     "/api/trpc",

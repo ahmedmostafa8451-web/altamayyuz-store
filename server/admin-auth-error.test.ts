@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-
-describe("admin auth error recovery", () => {
-  it("offers a fresh OAuth retry and clears the stale error URL", () => {
+describe("admin auth", () => {
+  it("uses local admin auth instead of unconfigured OAuth portal", () => {
     const source = readFileSync(resolve(process.cwd(), "client/src/pages/Admin.tsx"), "utf8");
-    expect(source).toContain('new URLSearchParams(window.location.search).get("authError")');
-    expect(source).toContain('window.history.replaceState({}, "", "/admin")');
-    expect(source).toContain('startLogin("/admin")');
-    expect(source).toContain("إعادة محاولة تسجيل الدخول");
+    expect(source).not.toContain("startLogin");
+    expect(source).toContain("/api/admin/status");
   });
 });
