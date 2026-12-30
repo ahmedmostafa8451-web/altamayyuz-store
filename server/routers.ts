@@ -11,6 +11,7 @@ import { TRPCError } from "@trpc/server";
 import * as mammoth from "mammoth";
 import { createStcPayPayment, paymentConfigured } from "./commerce";
 import { convertWordToPdf, pdfNameFor } from "./convertWord";
+import { PDFDocument } from "pdf-lib";
 
 export const appRouter = router({
     // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
@@ -105,6 +106,11 @@ export const appRouter = router({
         // and the buyer receives Word + PDF without a second upload.
         let convertedPdf: Buffer | null = null;
         if (kind === "word") convertedPdf = await convertWordToPdf(input.fileName, data);
+        // The page count shown on the cover/product page is the uploaded
+        // file's real count, read from the converted (or uploaded) PDF.
+        const pdfBytes = convertedPdf ?? data;
+        const pageCount = (await PDFDocument.load(pdfBytes, { ignoreEncryption: true })).getPageCount();
+        if (!pageCount) throw new Error("تعذر قراءة صفحات الملف بعد التحويل");
         const existingFiles = input.replace ? await listProductFiles().then((rows) => rows.filter((row: any) => row.productId === input.productId)) : [];
         const stored = await storagePut(`product-files/${input.productId}/${input.fileName}`, data, input.mimeType);
         const file = await upsertProductFile({
@@ -139,13 +145,15 @@ export const appRouter = router({
             if (old.fileKey && old.fileKey !== stored.key) await storageDelete(old.fileKey).catch(() => undefined);
           }
         }
-        return { id: file?.id, productId: input.productId, fileName: input.fileName, fileSize: data.length, convertedToPdf: Boolean(convertedPdf), pdfFileName, uploadedBy: ctx.user.id };
+        await updateProductOverride(input.productId, { pages: pageCount });
+        return { id: file?.id, productId: input.productId, fileName: input.fileName, fileSize: data.length, convertedToPdf: Boolean(convertedPdf), pdfFileName, pageCount, uploadedBy: ctx.user.id };
       }),
     list: adminProcedure.query(() => listProductFiles()),
     delete: adminProcedure
       .input(z.object({ productId: z.number().int().positive(), kind: z.enum(["word", "pdf"]).optional() }))
       .mutation(async ({ input }) => {
         const deleted = await deleteProductFiles(input.productId, input.kind);
+        if (!input.kind) await updateProductOverride(input.productId, { pages: null });
         await Promise.all(deleted.map((row: any) => row.fileKey ? storageDelete(row.fileKey).catch(() => undefined) : undefined));
         return { productId: input.productId, deleted: deleted.length };
       }),
@@ -158,7 +166,8 @@ export const appRouter = router({
         // Version the page URLs by the stored PDF so re-uploading a file
         // never serves stale cached preview pages in the buyer's browser.
         const version = pdf ? encodeURIComponent(`${pdf.fileSize ?? ""}-${pdf.updatedAt ?? ""}`) : "";
-        return { ...toProtectedPreview(file), hasPdfPreview: Boolean(pdf), previewPageUrls: pdf ? [1, 2, 3].map((page) => `/api/preview/${input.productId}/page/${page}.png?v=${version}`) : [] };
+        const override = (await listProductOverrides()).find((row) => row.productId === input.productId);
+        return { ...toProtectedPreview(file), pageCount: override?.pages ?? null, hasPdfPreview: Boolean(pdf), previewPageUrls: pdf ? [1, 2, 3].map((page) => `/api/preview/${input.productId}/page/${page}.png?v=${version}`) : [] };
       }),
     download: protectedProcedure
       .input(z.object({ orderId: z.number().int().positive(), productId: z.number().int().positive(), kind: z.enum(["word", "pdf"]).default("word") }))

@@ -8,7 +8,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("./storage", () => ({ storagePut: mocks.storagePut, storageDelete: vi.fn(async () => undefined), storageGetSignedUrl: vi.fn(async () => "https://signed.example/file") }));
 vi.mock("./convertWord", () => ({
-  convertWordToPdf: vi.fn(async () => Buffer.from("%PDF-1.7 converted")),
+  convertWordToPdf: vi.fn(async () => {
+    const { PDFDocument } = await import("pdf-lib");
+    const doc = await PDFDocument.create();
+    doc.addPage(); doc.addPage();
+    return Buffer.from(await doc.save());
+  }),
   pdfNameFor: (name: string) => name.replace(/\.docx?$/i, ".pdf"),
 }));
 vi.mock("./db", () => ({ createOrder: vi.fn(), getOrderItems: vi.fn(), listOrders: vi.fn(), getProductFile: mocks.getProductFile, listProductFiles: vi.fn(async () => []), upsertProductFile: mocks.upsertProductFile, listCustomerPurchases: vi.fn(async () => []), getCustomerDownload: vi.fn(async () => undefined), listProductTitles: vi.fn(async () => []), renameProduct: vi.fn(), listProductOverrides: vi.fn(async () => []), updateProductOverride: vi.fn(), deleteProductFiles: vi.fn(async () => [{ productId: 1, kind: "word", fileKey: "private/sample.docx" }, { productId: 1, kind: "pdf", fileKey: "private/sample.pdf" }]) }));
@@ -40,7 +45,7 @@ describe("product file router procedures", () => {
 
     const adminCaller = appRouter.createCaller(context("admin"));
     const result = await adminCaller.files.upload({ ...baseInput, previewText: "مقتطف المعاينة" });
-    expect(result).toMatchObject({ productId: 1, fileName: "sample.docx", convertedToPdf: true, pdfFileName: "sample.pdf" });
+    expect(result).toMatchObject({ productId: 1, fileName: "sample.docx", convertedToPdf: true, pdfFileName: "sample.pdf", pageCount: 2 });
     expect(mocks.storagePut).toHaveBeenCalledTimes(2);
     expect(mocks.upsertProductFile).toHaveBeenCalledWith(expect.objectContaining({ status: "ready" }));
   });

@@ -74,8 +74,8 @@ export default function Admin() {
     const base64 = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error("تعذر قراءة الملف")); reader.readAsDataURL(file); });
     setMessage(null);
     try {
-      await upload.mutateAsync({ productId: Number(productId), fileName: file.name, mimeType: file.type as "application/msword" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document" | "application/pdf", base64, previewText, replace: selectedFiles.length > 0 });
-      setMessage(file.type === "application/pdf" ? "تم رفع الملف وربطه بالمنتج بنجاح." : "تم رفع ملف Word وتحويله تلقائيًا إلى PDF وربطهما بالمنتج بنجاح، والمعاينة بشكل الملف نفسه."); setFile(null); setPreviewText("");
+      const result = await upload.mutateAsync({ productId: Number(productId), fileName: file.name, mimeType: file.type as "application/msword" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document" | "application/pdf", base64, previewText, replace: selectedFiles.length > 0 });
+      setMessage(file.type === "application/pdf" ? `تم رفع الملف وربطه بالمنتج بنجاح، وعدد صفحاته ${result.pageCount} صفحة كما سيظهر للزوار.` : `تم رفع ملف Word وتحويله تلقائيًا إلى PDF وربطهما بالمنتج بنجاح، وعدد صفحاته ${result.pageCount} صفحة كما سيظهر للزوار، والمعاينة بشكل الملف نفسه.`); setFile(null); setPreviewText("");
     } catch (error) { setMessage(error instanceof Error ? error.message : "تعذر رفع الملف."); }
   };
 

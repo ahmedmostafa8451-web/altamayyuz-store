@@ -92,6 +92,8 @@ export const productOverrides = mysqlTable("productOverrides", {
   category: varchar("category", { length: 120 }),
   visible: boolean("visible"),
   discountEndsAt: varchar("discountEndsAt", { length: 10 }),
+  /** Actual page count of the uploaded file, set automatically on upload. */
+  pages: int("pages"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });

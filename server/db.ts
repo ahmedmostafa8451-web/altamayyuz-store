@@ -252,8 +252,9 @@ export type ProductOverridePatch = {
   category?: string;
   visible?: boolean;
   discountEndsAt?: string | null;
+  pages?: number | null;
 };
-type LocalProductOverride = { productId: number; title: string | null; priceHalalas: number | null; compareAtHalalas: number | null; description: string | null; category: string | null; visible: boolean | null; discountEndsAt: string | null; updatedAt: string };
+type LocalProductOverride = { productId: number; title: string | null; priceHalalas: number | null; compareAtHalalas: number | null; description: string | null; category: string | null; visible: boolean | null; discountEndsAt: string | null; pages: number | null; updatedAt: string };
 const localOverridePath = () => path.resolve(process.env.DATA_DIR || "data", "product-overrides.json");
 async function readLocalOverrides(): Promise<LocalProductOverride[]> { try { return JSON.parse(await readFile(localOverridePath(), "utf8")); } catch { return []; } }
 async function writeLocalOverrides(rows: LocalProductOverride[]) { await mkdir(path.dirname(localOverridePath()), { recursive: true }); await writeFile(localOverridePath(), JSON.stringify(rows, null, 2)); }
@@ -266,6 +267,7 @@ const normalizeOverride = (row: any) => ({
   category: row.category ?? null,
   visible: row.visible == null ? null : Boolean(row.visible),
   discountEndsAt: row.discountEndsAt ?? null,
+  pages: row.pages ?? null,
 });
 
 export async function listProductOverrides() {
@@ -275,7 +277,7 @@ export async function listProductOverrides() {
     // Merge legacy title-only overrides so earlier renames keep applying.
     for (const legacy of await readLocalTitles()) {
       const existing = rows.find((row) => row.productId === legacy.productId);
-      if (!existing) rows.push({ productId: legacy.productId, title: legacy.title, priceHalalas: null, compareAtHalalas: null, description: null, category: null, visible: null, discountEndsAt: null, updatedAt: legacy.updatedAt });
+      if (!existing) rows.push({ productId: legacy.productId, title: legacy.title, priceHalalas: null, compareAtHalalas: null, description: null, category: null, visible: null, discountEndsAt: null, pages: null, updatedAt: legacy.updatedAt });
       else if (!existing.title) existing.title = legacy.title;
     }
     return rows.map(normalizeOverride);
@@ -285,7 +287,7 @@ export async function listProductOverrides() {
   const merged = rows.map((row: any) => ({ ...row }));
   for (const item of legacy) {
     const existing = merged.find((row: any) => row.productId === item.productId);
-    if (!existing) merged.push({ productId: item.productId, title: item.title, priceHalalas: null, compareAtHalalas: null, description: null, category: null, visible: null, discountEndsAt: null });
+    if (!existing) merged.push({ productId: item.productId, title: item.title, priceHalalas: null, compareAtHalalas: null, description: null, category: null, visible: null, discountEndsAt: null, pages: null });
     else if (!existing.title) existing.title = item.title;
   }
   return merged.map(normalizeOverride);
@@ -300,11 +302,12 @@ export async function updateProductOverride(productId: number, patch: ProductOve
   if (patch.category !== undefined) values.category = patch.category.trim();
   if (patch.visible !== undefined) values.visible = patch.visible;
   if (patch.discountEndsAt !== undefined) values.discountEndsAt = patch.discountEndsAt;
+  if (patch.pages !== undefined) values.pages = patch.pages;
   const db = await getDb();
   if (!db) {
     const rows = await readLocalOverrides();
     const existing = rows.findIndex((row) => row.productId === productId);
-    const base: LocalProductOverride = existing >= 0 ? rows[existing] : { productId, title: null, priceHalalas: null, compareAtHalalas: null, description: null, category: null, visible: null, discountEndsAt: null, updatedAt: new Date().toISOString() };
+    const base: LocalProductOverride = existing >= 0 ? rows[existing] : { productId, title: null, priceHalalas: null, compareAtHalalas: null, description: null, category: null, visible: null, discountEndsAt: null, pages: null, updatedAt: new Date().toISOString() };
     const row = { ...base, ...values, updatedAt: new Date().toISOString() } as LocalProductOverride;
     if (existing >= 0) rows[existing] = row; else rows.push(row);
     await writeLocalOverrides(rows);

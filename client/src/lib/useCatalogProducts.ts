@@ -10,6 +10,7 @@ type CatalogProduct = {
   category?: string;
   visible?: boolean;
   discountEndsAt?: string;
+  pages?: number;
 };
 
 /**
@@ -35,6 +36,8 @@ export function useCatalogProducts<T extends CatalogProduct>(baseProducts: T[], 
         ...(override.category ? { category: override.category } : {}),
         ...(override.visible != null ? { visible: override.visible } : {}),
         ...(override.discountEndsAt ? { discountEndsAt: override.discountEndsAt } : override.discountEndsAt === null && override.price != null ? { discountEndsAt: undefined } : {}),
+        // Page count shown to visitors is the uploaded file's real count.
+        ...(override.pages != null ? { pages: override.pages } : {}),
       } as T;
       if (!includeHidden && merged.visible === false) return [];
       return [merged];
