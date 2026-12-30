@@ -7,10 +7,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const homeSource = readFileSync(resolve(here, "../client/src/pages/Home.tsx"), "utf8");
 
 describe("operations plan bundle", () => {
-  it("contains the 500 SAR product and category navigation", () => {
+  it("contains the 499 SAR product and category navigation", () => {
     expect(homeSource).toContain('title: "مجمع الخطة التشغيلية ومتابعة التنفيذ والبرامج"');
     expect(homeSource).toContain('category: "مجمعات خاصة"');
-    expect(homeSource).toContain('price: 500');
+    expect(homeSource).toContain('price: 499');
     expect(homeSource).toContain('openGroupView("category", "مجمعات خاصة")');
   });
 });

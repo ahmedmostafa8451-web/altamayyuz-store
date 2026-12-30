@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, FileText, Plus, ShieldCheck, ShoppingBag, Layers3, Eye, Loader2, Star, Heart, Check, BarChart3 } from "lucide-react";
+import { ArrowRight, FileText, Plus, ShieldCheck, ShoppingBag, MessageCircle, Layers3, Eye, Loader2, Star, Heart, Check, BarChart3 } from "lucide-react";
 import { Link, useRoute } from "wouter";
 import { toast } from "sonner";
 import { products } from "./Home";
@@ -66,7 +66,7 @@ export default function ProductDetail() {
           <a className="outline-button detail-preview" href="#protected-preview"><Eye size={16} /> معاينة 3 صفحات</a>
           <button className={`favorite-button static ${fav ? "active" : ""}`} onClick={toggleFav} aria-label="المفضلة"><Heart size={17} fill={fav ? "currentColor" : "none"} /></button>
         </div>
-        <div className="detail-note"><ShieldCheck size={18} /><span>بعد تأكيد دفع STC Pay تصلك رسالة تأكيد وروابط Word وPDF على جوالك وبريدك، وتجدها في «ملفاتي المشتراة».</span></div>
+        <div className="detail-note"><ShieldCheck size={18} /><span>الدفع عبر STC Pay على رقم المتجر 0567054778، وبعد التأكيد تصلك روابط Word وPDF على جوالك وبريدك. للتواصل: <a href="https://wa.me/966567054778" target="_blank" rel="noreferrer">واتساب 0567054778</a></span></div>
         <a className="analysis-link" href="/analysis"><BarChart3 size={16} /> جرّب منصات التحليل الـ23 بجوار ملفاتك</a>
       </section>
     </main>

@@ -17,9 +17,9 @@ describe("self evaluation bundle", () => {
 
 
 describe("results analysis product", () => {
-  it("contains the 100 SAR product in the special bundles catalog", () => {
+  it("contains the 59 SAR product in the special bundles catalog", () => {
     expect(homeSource).toContain('title: "تحليل النتائج"');
     expect(homeSource).toContain('category: "مجمعات خاصة"');
-    expect(homeSource).toContain('price: 100');
+    expect(homeSource).toContain('price: 59');
   });
 });
