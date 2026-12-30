@@ -9,4 +9,11 @@ describe("record cover design", () => {
     expect(css).toContain(".cover-side-wave{display:none!important}");
     expect(css).toContain(".product-cover .cover-title{position:relative;z-index:2}");
   });
+
+  it("keeps the discount badge a small top strip, never a stretched circle over the title", () => {
+    // Regression: top+bottom and left+inset-inline-start together stretched
+    // the pill badge into a giant gold circle covering the record name.
+    expect(css).not.toContain(".discount-badge{position:absolute;bottom:");
+    expect(css).toContain(".product-cover-wrap .discount-badge{top:12px!important;bottom:auto!important;inset-inline-start:12px!important;left:auto!important;height:auto!important}");
+  });
 });

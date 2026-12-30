@@ -198,8 +198,8 @@ a { color: inherit; text-decoration: none; }
 .add-button{background:#142d3d;color:#f7f1e5;border-radius:10px;transition:background .2s,transform .2s}
 .add-button:hover{background:#c9a46a;color:#142d3d;transform:translateY(-1px)}
 .outline-button{border-radius:10px;border-color:#c9a46a;color:#142d3d}
-.favorite-button{position:absolute;top:12px;left:12px;z-index:3;background:rgba(255,253,248,.92);border-radius:50%;width:36px;height:36px;display:grid;place-items:center;color:#c9a46a;box-shadow:0 4px 12px rgba(20,45,61,.18)}
-.discount-badge{position:absolute;bottom:12px;left:12px;z-index:3;background:#c9a46a;color:#142d3d;font-weight:800;padding:4px 10px;border-radius:999px;font-size:11px}
+.favorite-button{position:absolute;top:12px;left:12px;inset-inline-end:auto;z-index:3;background:rgba(255,253,248,.92);border-radius:50%;width:36px;height:36px;display:grid;place-items:center;color:#c9a46a;box-shadow:0 4px 12px rgba(20,45,61,.18)}
+.discount-badge{position:absolute;top:12px;bottom:auto;inset-inline-start:12px;left:auto;height:auto;max-width:calc(100% - 60px);white-space:nowrap;z-index:3;background:#c9a46a;color:#142d3d;font-weight:800;padding:4px 10px;border-radius:999px;font-size:11px}
 .product-tabs button{transition:all .2s}
 .product-tabs button.selected{background:#142d3d;color:#f7f1e5}
 @keyframes riseIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
@@ -408,6 +408,8 @@ a { color: inherit; text-decoration: none; }
 .product-cover:before,.product-cover:after,.preview-cover:before,.preview-cover:after{content:none!important;display:none!important}
 .cover-side-wave{display:none!important}
 .product-cover .cover-title{position:relative;z-index:2}
+/* شارة الخصم شريط صغير أعلى الغلاف فقط: لا تتمدد فوق اسم السجل */
+.product-cover-wrap .discount-badge{top:12px!important;bottom:auto!important;inset-inline-start:12px!important;left:auto!important;height:auto!important}
 .supervisor-photo{image-rendering:auto}
 
 .admin-file-actions{display:flex;flex-direction:column;align-items:flex-end;gap:9px}.admin-file-actions>div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}.admin-file-actions button,.admin-danger-button{display:inline-flex;align-items:center;gap:5px;border:1px solid #ddd4c2;background:#fbf8f0;color:#7d5c2f;border-radius:9px;padding:7px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}.admin-file-actions button.danger,.admin-danger-button{border-color:#efc9c3;background:#fff3f1;color:#a5483d}.admin-current-files{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid #e7e1d5;background:#fbf8f0;border-radius:12px;padding:12px 14px;color:#173247;font-size:13px}.admin-current-files span{background:#fff;border:1px solid #ece8df;border-radius:999px;padding:5px 9px}
