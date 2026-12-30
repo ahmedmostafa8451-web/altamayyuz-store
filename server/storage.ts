@@ -1,6 +1,7 @@
 // Preconfigured storage helpers for Manus WebDev templates
 // Uploads via Forge Server presigned URL to S3 (PUT direct).
-// Downloads return /manus-storage/{key} paths served via 307 redirect.
+// No public file link is ever returned: view links must not download files.
+// Files are read server-side (preview images, paid delivery) by key only.
 
 import { ENV } from "./_core/env";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
@@ -50,7 +51,7 @@ export async function storagePut(
     const dest = localPath(key);
     await mkdir(path.dirname(dest), { recursive: true });
     await writeFile(dest, typeof data === "string" ? data : Buffer.from(data as Uint8Array));
-    return { key, url: `/api/local-storage/${key}` };
+    return { key, url: "" };
   }
   const { forgeUrl, forgeKey } = getForgeConfig();
 
@@ -86,12 +87,12 @@ export async function storagePut(
     throw new Error(`Storage upload to S3 failed (${uploadResp.status})`);
   }
 
-  return { key, url: `/manus-storage/${key}` };
+  return { key, url: "" };
 }
 
 export async function storageGet(relKey: string): Promise<{ key: string; url: string }> {
   const key = normalizeKey(relKey);
-  return { key, url: `/manus-storage/${key}` };
+  return { key, url: "" };
 }
 
 export async function storageGetSignedUrl(relKey: string): Promise<string> {
