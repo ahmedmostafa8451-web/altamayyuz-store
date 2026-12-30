@@ -4,8 +4,10 @@ import { PNG } from "pngjs";
 import { createWorker, PSM, type Worker } from "tesseract.js";
 import {
   levelOf,
+  overallFromReportText,
   overallFromTokens,
   pairIndicatorTokens,
+  parseExternalEvaluationIndicators,
   parseIndicators,
   parseOcrTsv,
   validateSelfEvaluation,
@@ -133,10 +135,17 @@ async function extract(bytes: Uint8Array): Promise<PdfAnalysis> {
       }
     }
     const embeddedText = textParts.join("\n");
-    const textIndicators = parseIndicators(embeddedText);
+    // Official external-evaluation reports (updated 2025) carry a text
+    // layer with segment-reversed codes and sign-first percents; the
+    // detailed-page parser reads all 47 indicators, where the generic
+    // parser found only 10 stray pairings (mean 43%).
+    const externalIndicators = parseExternalEvaluationIndicators(embeddedText);
+    const useExternal = externalIndicators.length >= 10;
+    const textIndicators = useExternal ? externalIndicators : parseIndicators(embeddedText);
     if (textIndicators.length >= 2) {
       const overallMatch = embeddedText.match(/(\d{1,3}(?:\.\d+)?)\s*%/);
-      const overall = overallMatch ? Number(overallMatch[1]) : null;
+      const overall = overallFromReportText(embeddedText)
+        ?? (overallMatch ? Number(overallMatch[1]) : null);
       return {
         source: "text",
         pages,
@@ -144,7 +153,11 @@ async function extract(bytes: Uint8Array): Promise<PdfAnalysis> {
         level: overall !== null ? levelOf(overall) : null,
         indicators: textIndicators,
         text: embeddedText,
-        validation: overall !== null ? validateSelfEvaluation(overall, textIndicators) : null,
+        // 47 is the external framework's own count, not the self-
+        // evaluation 49; only the generic route is held to 49.
+        validation: overall !== null
+          ? validateSelfEvaluation(overall, textIndicators, useExternal ? null : 49)
+          : null,
       };
     }
 

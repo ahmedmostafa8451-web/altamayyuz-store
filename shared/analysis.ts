@@ -10,10 +10,10 @@ export const percentOf = (part: number, total: number) => total ? (part / total)
  * Known-good reference (Ahmed's report): 93% التميز, 49 indicators,
  * below 90 exactly 3-1-1-1 61.9775, 3-1-1-2 77.0875, 3-1-1-3 78.8175, 1-4-1-4 87.75.
  */
-export function validateSelfEvaluation(overall: number, indicators: Indicator[]) {
+export function validateSelfEvaluation(overall: number, indicators: Indicator[], expectedCount: number | null = 49) {
   const below90 = indicators.filter((i) => i.percent < 90).sort((a, b) => a.percent - b.percent);
   const problems: string[] = [];
-  if (indicators.length !== 49) problems.push(`عدد المؤشرات ${indicators.length} لا يساوي 49 في تقرير التقويم الذاتي`);
+  if (expectedCount !== null && indicators.length !== expectedCount) problems.push(`عدد المؤشرات ${indicators.length} لا يساوي ${expectedCount} في تقرير التقويم الذاتي`);
   const codes = new Set(indicators.map((i) => i.code));
   if (codes.size !== indicators.length) problems.push("توجد رموز مؤشرات مكررة");
   if (indicators.some((i) => i.percent < 0 || i.percent > 100)) problems.push("توجد نسبة خارج 0–100");
@@ -71,6 +71,72 @@ export function parseIndicators(text: string): Indicator[] {
   const bare = /(\d-\d-\d-\d)\s*[:\-–;,]?\s*(\d{1,3}(?:\.\d+)?)(?![\d%])/g;
   while ((m = bare.exec(norm))) { const v = Number(m[2]); if (v <= 100) push(m[1], v); }
   return out;
+}
+
+/**
+ * Parse the detailed pages of an official external-evaluation report
+ * (ETEC/Aspose text layer, e.g. the updated 2025 report).
+ *
+ * That text layer stores each indicator code segment-reversed
+ * ("1-1-1-3" in the text is indicator 3-1-1-1, reading) and writes
+ * its percent sign-first ("%78.78") after a long Arabic description,
+ * while summary/chart percents are written number-first ("85%").
+ * The generic parser therefore paired a few codes with stray page
+ * numbers (10 indicators, mean 43%). Here a code pairs only with
+ * the first sign-first percent that follows it before the next code,
+ * and the code segments are reversed back to framework order.
+ * Summary lists of codes (strengths/improvements) have no sign-first
+ * percent before the next code, so they never pair.
+ */
+export function parseExternalEvaluationIndicators(text: string): Indicator[] {
+  const norm = normalizeDigits(text);
+  const tokenRe = /(?<!\d)(\d{1,2})-(\d)-(\d)-(\d)(?!\d)|%(\d{1,3}(?:\.\d+)?)/g;
+  type Token = { kind: "code"; code: string; index: number } | { kind: "percent"; value: number; index: number };
+  const tokens: Token[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = tokenRe.exec(norm))) {
+    if (m[5] !== undefined) {
+      tokens.push({ kind: "percent", value: Number(m[5]), index: m.index });
+    } else {
+      const domain = Number(m[4]);
+      if (domain < 1 || domain > 4) continue;
+      tokens.push({ kind: "code", code: `${m[4]}-${m[3]}-${m[2]}-${m[1]}`, index: m.index });
+    }
+  }
+  const out: Indicator[] = [];
+  const seen = new Set<string>();
+  tokens.forEach((token, i) => {
+    if (token.kind !== "code" || seen.has(token.code)) return;
+    const next = tokens[i + 1];
+    if (!next || next.kind !== "percent") return;
+    if (next.index - token.index > 1500) return;
+    if (next.value < 0 || next.value > 100) return;
+    seen.add(token.code);
+    out.push({ code: token.code, percent: next.value });
+  });
+  return out;
+}
+
+/**
+ * Overall percent from report text: the percent nearest the
+ * "الأداء العام" label (the text layer may store it word-reversed,
+ * "العام الأداء"), not merely the first percent in the document.
+ */
+export function overallFromReportText(text: string): number | null {
+  const norm = normalizeDigits(text);
+  const percentRe = /(\d{1,3}(?:\.\d+)?)\s*%|%\s*(\d{1,3}(?:\.\d+)?)/g;
+  let best: { value: number; distance: number } | null = null;
+  let m: RegExpExecArray | null;
+  while ((m = percentRe.exec(norm))) {
+    const value = Number(m[1] ?? m[2]);
+    if (!(value > 0 && value <= 100)) continue;
+    const window = norm.slice(Math.max(0, m.index - 160), m.index + 160);
+    if (!window.includes("العام") || !window.includes("الأداء")) continue;
+    const labelAt = Math.max(window.lastIndexOf("العام"), window.lastIndexOf("الأداء"));
+    const distance = Math.abs(labelAt - Math.min(160, m.index));
+    if (!best || distance < best.distance) best = { value, distance };
+  }
+  return best?.value ?? null;
 }
 
 /** Export indicators as JSON/CSV text (round-trip safe with importIndicators). */
