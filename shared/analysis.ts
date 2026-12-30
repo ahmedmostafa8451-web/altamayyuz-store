@@ -119,7 +119,14 @@ const PERCENT_RE = /^(\d{1,3}(?:\.\d+)?)%$/;
  * on its row is dropped and reported via the count mismatch upstream.
  */
 export function pairIndicatorTokens(codeTokens: OcrToken[], percentTokens: OcrToken[]): Indicator[] {
-  const codes = codeTokens.filter((t) => CODE_RE.test(t.text) && t.confidence >= 40).sort((a, b) => a.y - b.y);
+  const codes = codeTokens
+    .flatMap((t) => {
+      // OCR sometimes prefixes a stray digit/dot from neighbouring Arabic
+      // text ("52-1-1-1", ".3-2-1-4"); the code itself is still exact.
+      const m = t.text.match(/[1-9]-\d-\d-\d/);
+      return m && (t.confidence >= 40 || m[0] !== t.text) ? [{ ...t, text: m[0] }] : [];
+    })
+    .sort((a, b) => a.y - b.y);
   const percents = percentTokens
     .flatMap((t) => {
       const m = t.text.match(PERCENT_RE);

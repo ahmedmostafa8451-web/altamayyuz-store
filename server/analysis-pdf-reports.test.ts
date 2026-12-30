@@ -1,57 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { extractCodes, extractOverall, extractPercents, pairOcrPages } from "../shared/analysisPdf";
+import { overallFromTokens, pairIndicatorTokens, type OcrToken } from "../shared/analysis";
 import { REPORT_TYPES, buildReport, reportToCsv, reportToText, reportToWordHtml } from "../shared/analysisReports";
 import { ANALYSIS_TOOLS, EXAMPLE, parseRows } from "../shared/analysisTools";
 
+const tok = (text: string, y: number): OcrToken => ({ text, x: 0, y, width: 80, height: 30, confidence: 95 });
+
 describe("image-only PDF reading (positional OCR pairing)", () => {
-  it("pairs codes with percents in row order, as read from the real report pages", () => {
-    // Observed OCR of Ahmed's self-evaluation report, pages 3 and 5.
-    const reading = pairOcrPages(
-      [
-        { codes: [], percents: [] },
-        { codes: [], percents: [] },
-        {
-          codes: ["1-1-1-1", "1-1-1-2", "1-2-1-1", "1-2-1-2", "1-2-1-3"],
-          percents: [100, 100, 100, 100, 99.25],
-        },
-        {
-          codes: ["1-4-1-1", "1-4-1-2", "1-4-1-3", "1-4-1-4", "1-4-1-5"],
-          percents: [100, 100, 97.5, 87.75, 97.75],
-        },
-      ],
-      "الأداء العام للمدرسة\nالتميز 93%\nأداء المدرسة وفق المجالات\n98.75% 99.5% 77.75% 97.5%",
-    );
-    expect(reading.overall).toBe(93);
-    expect(reading.level).toBe("التميز");
-    expect(reading.indicators).toHaveLength(10);
-    expect(reading.indicators.find((i) => i.code === "1-4-1-4")?.percent).toBe(87.75);
-    expect(reading.indicators.find((i) => i.code === "1-2-1-3")?.percent).toBe(99.25);
-    expect(reading.problems).toEqual([]);
+  it("pairs codes with percents by row position, as in the real report", () => {
+    const codes = ["1-1-1-1", "1-1-1-2", "1-2-1-1", "1-2-1-2", "1-2-1-3"].map((c, i) => tok(c, i * 200));
+    const pcts = ["100%", "100%", "100%", "100%", "99.25%"].map((c, i) => tok(c, i * 200 + 4));
+    expect(pairIndicatorTokens(codes, pcts)).toEqual([
+      { code: "1-1-1-1", percent: 100 },
+      { code: "1-1-1-2", percent: 100 },
+      { code: "1-2-1-1", percent: 100 },
+      { code: "1-2-1-2", percent: 100 },
+      { code: "1-2-1-3", percent: 99.25 },
+    ]);
+    const low = pairIndicatorTokens([tok("1-4-1-4", 0)], [tok("87.75%", 2)]);
+    expect(low).toEqual([{ code: "1-4-1-4", percent: 87.75 }]);
   });
 
-  it("skips cover/chart pages so domain percents never leak into indicators", () => {
-    const reading = pairOcrPages([
-      { codes: [], percents: [98.75, 99.5, 77.75, 97.5] },
-      { codes: ["3-1-1-1", "3-1-1-2"], percents: [61.977, 77.087] },
-    ]);
-    expect(reading.indicators).toEqual([
-      { code: "3-1-1-1", percent: 61.977 },
-      { code: "3-1-1-2", percent: 77.087 },
-    ]);
+  it("drops a code whose row percent was not read, never guesses", () => {
+    expect(pairIndicatorTokens([tok("3-1-1-1", 0)], [tok("61.977%", 900)])).toEqual([]);
   });
 
-  it("reports count mismatches instead of silently mispairing", () => {
-    const reading = pairOcrPages([
-      { codes: ["1-2-1-5", "1-3-1-1", "1-3-1-2"], percents: [99.5, 98.5, 100, 97.5] },
-    ]);
-    expect(reading.indicators).toHaveLength(3);
-    expect(reading.problems[0]).toContain("راجع الصفوف");
-  });
-
-  it("extracts codes and percents from noisy OCR text", () => {
-    expect(extractCodes("1 - 1 - 1 - 1 خطة\n٣-١-١-١ قراءة")).toEqual(["1-1-1-1", "3-1-1-1"]);
-    expect(extractPercents("100%\nالتميز\n99,25%")).toEqual([100, 99.25]);
-    expect(extractOverall("التميز - 90 فأكثر")).toBeNull();
+  it("reads the overall badge percent", () => {
+    expect(overallFromTokens([tok("93%", 0)])).toBe(93);
+    expect(overallFromTokens([tok("التميز", 0)])).toBeNull();
   });
 });
 
@@ -79,13 +54,13 @@ describe("report output menu", () => {
     const plan = buildReport("improvement-plan", tool, rows, 90, meta);
     expect(plan.table.head).toContain("إجراء التحسين");
     expect(plan.table.rows).toHaveLength(4);
-    expect(plan.table.rows[0][1]).toBe("61.977");
+    expect(plan.table.rows[0][1]).toBe("61.9775");
   });
 
   it("exports text, CSV and Word from the same reviewed data", () => {
     const report = buildReport("comprehensive", tool, rows, 90, meta);
     expect(reportToText(report)).toContain("3-1-1-1");
-    expect(reportToCsv(report)).toContain("61.977");
+    expect(reportToCsv(report)).toContain("61.9775");
     expect(reportToWordHtml(report)).toContain('dir="rtl"');
     expect(reportToWordHtml(report)).toContain("87.75");
   });

@@ -108,7 +108,7 @@ async function ocrTokens(worker: Worker, image: Buffer, psm: PSM) {
     tessedit_pageseg_mode: psm,
   });
   const { data } = await worker.recognize(image, {}, { tsv: true });
-  return parseOcrTsv(data.tsv);
+  return parseOcrTsv(data.tsv ?? "");
 }
 
 async function extract(bytes: Uint8Array): Promise<PdfAnalysis> {
@@ -169,7 +169,8 @@ async function extract(bytes: Uint8Array): Promise<PdfAnalysis> {
     const worker = await getWorker();
     const indicators: Indicator[] = [];
     const seen = new Set<string>();
-    for (const pageImage of rendered) {
+    for (let pageIndex = 0; pageIndex < rendered.length; pageIndex++) {
+      const pageImage = rendered[pageIndex];
       const percentTokens = await ocrTokens(
         worker,
         cropPng(pageImage, { x0: 0.03, y0: 0.12, x1: 0.2, y1: 0.92 }),
@@ -177,9 +178,16 @@ async function extract(bytes: Uint8Array): Promise<PdfAnalysis> {
       );
       const codeTokens = await ocrTokens(
         worker,
-        cropPng(pageImage, { x0: 0.79, y0: 0.12, x1: 0.98, y1: 0.92 }),
+        cropPng(pageImage, { x0: 0.82, y0: 0.12, x1: 0.98, y1: 0.92 }),
         PSM.SINGLE_BLOCK,
       );
+      const percentCount = percentTokens.filter((t) => /^\d{1,3}(?:\.\d+)?%$/.test(t.text) && t.confidence >= 40).length;
+      const codeCount = codeTokens.filter((t) => /[1-9]-\d-\d-\d/.test(t.text)).length;
+      if (percentCount > codeCount) {
+        // Second pass, sparse text, wider crop: recovers codes the block
+        // pass merged with neighbouring Arabic text.
+        codeTokens.push(...await ocrTokens(worker, cropPng(pageImage, { x0: 0.79, y0: 0.12, x1: 0.98, y1: 0.92 }), PSM.SPARSE_TEXT));
+      }
       for (const indicator of pairIndicatorTokens(codeTokens, percentTokens)) {
         if (!seen.has(indicator.code)) {
           seen.add(indicator.code);

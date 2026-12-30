@@ -11,7 +11,7 @@ import {
   type ReportKind,
 } from "@shared/analysisReports";
 
-const fmt = (n: number) => (Number.isFinite(n) ? n.toFixed(2).replace(/\.?0+$/, "") : "0");
+const fmt = (n: number) => (Number.isFinite(n) ? n.toFixed(4).replace(/\.?0+$/, "") : "0");
 const today = () => new Date().toISOString().slice(0, 10);
 
 function download(name: string, content: string, type = "text/plain;charset=utf-8") {
@@ -284,7 +284,7 @@ function ToolPage({ slug, onBack }: { slug: string; onBack: () => void }) {
             </div>
             <label className="paste-label">أو الصق الجدول هنا (العنصر، النسبة، المستهدف)
               <textarea value={text} onChange={(e) => setText(e.target.value)} rows={8}
-                placeholder={"المؤشر,النسبة,المستهدف\n3-1-1-1,61.977,90"} /></label>
+                placeholder={"المؤشر,النسبة,المستهدف\n3-1-1-1,61.9775,90"} /></label>
             <button className="primary-button" onClick={() => load(text, "النص الملصق")}>
               <FileText size={16} /> قراءة النص وتحليله</button>
           </section>

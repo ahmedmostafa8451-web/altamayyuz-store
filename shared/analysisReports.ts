@@ -49,7 +49,7 @@ export interface BuiltReport {
   table: { head: string[]; rows: string[][] };
 }
 
-const fmt = (n: number) => (Number.isFinite(n) ? n.toFixed(2).replace(/\.?0+$/, "") : "0");
+const fmt = (n: number) => (Number.isFinite(n) ? n.toFixed(4).replace(/\.?0+$/, "") : "0");
 
 export function buildReport(
   kind: ReportKind,
