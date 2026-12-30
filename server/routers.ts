@@ -2,7 +2,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { createOrder, getOrderItems, listOrders, listCustomerPurchases, getCustomerDownload, getProductFile, listProductFiles, upsertProductFile } from "./db";
+import { createOrder, getOrderItems, listOrders, listCustomerPurchases, getCustomerDownload, getProductFile, listProductFiles, upsertProductFile, listProductTitles, renameProduct } from "./db";
 import { storageGetSignedUrl, storagePut } from "./storage";
 import { toProtectedPreview, validateWordUpload } from "./productFilesValidation";
 import { invokeLLM } from "./_core/llm";
@@ -48,6 +48,13 @@ export const appRouter = router({
       if (ctx.user.role !== "admin") throw new Error("Admin access required");
       return getOrderItems(input.orderId);
     }),
+  }),
+
+  products: router({
+    titles: publicProcedure.query(() => listProductTitles()),
+    rename: adminProcedure
+      .input(z.object({ productId: z.number().int().positive(), title: z.string().trim().min(2).max(255) }))
+      .mutation(({ input }) => renameProduct(input.productId, input.title)),
   }),
 
   files: router({

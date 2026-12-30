@@ -69,3 +69,14 @@ export const productFiles = mysqlTable("productFiles", {
 
 export type ProductFile = typeof productFiles.$inferSelect;
 export type InsertProductFile = typeof productFiles.$inferInsert;
+
+export const productTitleOverrides = mysqlTable("productTitleOverrides", {
+  id: int("id").autoincrement().primaryKey(),
+  productId: int("productId").notNull().unique(),
+  title: varchar("title", { length: 255 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ProductTitleOverride = typeof productTitleOverrides.$inferSelect;
+export type InsertProductTitleOverride = typeof productTitleOverrides.$inferInsert;

@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, orders, orderItems, InsertOrder, InsertOrderItem, productFiles, InsertProductFile } from "../drizzle/schema";
+import { InsertUser, users, orders, orderItems, InsertOrder, InsertOrderItem, productFiles, InsertProductFile, productTitleOverrides } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -11,6 +11,10 @@ type LocalFile = { id: number; productId: number; kind: string; fileName: string
 const localFilePath = () => path.resolve(process.env.DATA_DIR || "data", "product-files.json");
 async function readLocalFiles(): Promise<LocalFile[]> { try { return JSON.parse(await readFile(localFilePath(), "utf8")); } catch { return []; } }
 async function writeLocalFiles(rows: LocalFile[]) { await mkdir(path.dirname(localFilePath()), { recursive: true }); await writeFile(localFilePath(), JSON.stringify(rows, null, 2)); }
+type LocalProductTitle = { productId: number; title: string; updatedAt: string };
+const localTitlePath = () => path.resolve(process.env.DATA_DIR || "data", "product-titles.json");
+async function readLocalTitles(): Promise<LocalProductTitle[]> { try { return JSON.parse(await readFile(localTitlePath(), "utf8")); } catch { return []; } }
+async function writeLocalTitles(rows: LocalProductTitle[]) { await mkdir(path.dirname(localTitlePath()), { recursive: true }); await writeFile(localTitlePath(), JSON.stringify(rows, null, 2)); }
 
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -224,4 +228,25 @@ export async function getCustomerDownload(customerEmail: string, orderId: number
     ))
     .limit(1);
   return rows[0];
+}
+
+export async function listProductTitles() {
+  const db = await getDb();
+  if (!db) return readLocalTitles();
+  return db.select({ productId: productTitleOverrides.productId, title: productTitleOverrides.title }).from(productTitleOverrides);
+}
+
+export async function renameProduct(productId: number, title: string) {
+  const cleanTitle = title.trim();
+  const db = await getDb();
+  if (!db) {
+    const rows = await readLocalTitles();
+    const existing = rows.findIndex((row) => row.productId === productId);
+    const row = { productId, title: cleanTitle, updatedAt: new Date().toISOString() };
+    if (existing >= 0) rows[existing] = row; else rows.push(row);
+    await writeLocalTitles(rows);
+    return row;
+  }
+  await db.insert(productTitleOverrides).values({ productId, title: cleanTitle }).onDuplicateKeyUpdate({ set: { title: cleanTitle, updatedAt: new Date() } });
+  return { productId, title: cleanTitle };
 }

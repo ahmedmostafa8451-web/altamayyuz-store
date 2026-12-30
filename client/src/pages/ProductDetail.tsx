@@ -5,16 +5,18 @@ import { toast } from "sonner";
 import { products } from "./Home";
 import { trpc } from "@/lib/trpc";
 import PdfPreview from "@/components/PdfPreview";
+import { useCatalogProducts } from "@/lib/useCatalogProducts";
 import { activeDiscount, productBenefit, productRole, productTask, productTypeBadge } from "@/lib/catalogMeta";
 
 const VIEWS = ["الغلاف", "صفحات داخلية", "المحتويات", "طريقة الاستلام"] as const;
 
 export default function ProductDetail() {
   const [, params] = useRoute("/product/:id");
-  const product = products.find((item) => item.id === Number(params?.id)) ?? products[0];
-  const bundle = product.bundleId ? products.find((item) => item.id === product.bundleId) : undefined;
-  const bundleItems = product.bundleId ? products.filter((item) => item.bundleId === product.bundleId && item.id !== product.bundleId) : [];
-  const related = products.filter((item) => item.id !== product.id && productTask(item) === productTask(product)).slice(0, 4);
+  const catalogProducts = useCatalogProducts(products);
+  const product = catalogProducts.find((item) => item.id === Number(params?.id)) ?? products[0];
+  const bundle = product.bundleId ? catalogProducts.find((item) => item.id === product.bundleId) : undefined;
+  const bundleItems = product.bundleId ? catalogProducts.filter((item) => item.bundleId === product.bundleId && item.id !== product.bundleId) : [];
+  const related = catalogProducts.filter((item) => item.id !== product.id && productTask(item) === productTask(product)).slice(0, 4);
   const preview = trpc.files.preview.useQuery({ productId: product.id });
   const [view, setView] = useState<(typeof VIEWS)[number]>("الغلاف");
   const [fav, setFav] = useState(() => { try { return (JSON.parse(localStorage.getItem("altamayyuz-favorites") || "[]") as number[]).includes(product.id); } catch { return false; } });
