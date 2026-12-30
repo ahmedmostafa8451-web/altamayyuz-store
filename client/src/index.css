@@ -260,3 +260,86 @@ a { color: inherit; text-decoration: none; }
 .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.stat-card{background:#f7f3ea;border-radius:14px;padding:16px;display:grid;gap:6px}.stat-card strong{font-size:22px;color:var(--navy)}
 .band-row{display:grid;grid-template-columns:90px 1fr 110px;gap:12px;align-items:center}.band-bar{height:14px;background:#eee;border-radius:99px;overflow:hidden}.band-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--navy))}
 @media print{.admin-page-header,.tool-tabs,.no-print{display:none!important}.analysis-content{max-width:none}}
+
+/* ===== عرض تفاعلي بأسلوب سلطان بهوية التميز: كحلي #142d3d ذهبي #c9a46a كريمي #f5f2eb ===== */
+.site-header{transition:box-shadow .25s,background .25s}
+.site-header.scrolled{box-shadow:0 10px 30px rgba(20,45,61,.14);background:rgba(245,242,235,.97)}
+.main-nav a{position:relative;padding:6px 2px}
+.main-nav a:after{content:'';position:absolute;right:0;bottom:0;height:2px;width:0;background:var(--gold);transition:width .25s}
+.main-nav a:hover:after{width:100%}
+.hero-section{position:relative;overflow:hidden;background:radial-gradient(900px 480px at 85% -10%,#2a5875 0%,transparent 60%),linear-gradient(135deg,#0e2231,#142d3d 55%,#1d4258);color:#f5f2eb}
+.hero-bg i{position:absolute;border-radius:50%;filter:blur(2px);opacity:.5;animation:floaty 9s ease-in-out infinite}
+.blob-a{width:340px;height:340px;left:-90px;top:-120px;background:radial-gradient(circle,rgba(201,164,106,.55),transparent 70%)}
+.blob-b{width:260px;height:260px;right:38%;bottom:-150px;background:radial-gradient(circle,rgba(201,164,106,.35),transparent 70%);animation-delay:-3s}
+.blob-c{width:150px;height:150px;right:6%;top:12%;border:1px solid rgba(201,164,106,.5);background:transparent;animation-delay:-6s}
+@keyframes floaty{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-22px) scale(1.06)}}
+.hero-grid{min-height:520px}
+.hero-copy h1{color:#fbf8f1}
+.hero-copy p{color:#cfd9dc}
+.eyebrow{color:var(--gold)}
+.hero-proof p,.hero-proof strong{color:#e9e2d2}
+.avatars span{border-color:#142d3d}
+.gold-button{background:linear-gradient(135deg,#d9ba82,#c9a46a);color:#142d3d;box-shadow:0 12px 26px rgba(201,164,106,.35)}
+.gold-button:hover{background:linear-gradient(135deg,#e6cb97,#d3af74)}
+.text-button.light{color:#f5f2eb}
+.slide-anim{animation:slideIn .65s cubic-bezier(.2,.8,.25,1) both}
+.hero-visual.slide-anim{animation-delay:.08s}
+@keyframes slideIn{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+.hero-card-main{animation:cardFloat 6s ease-in-out infinite}
+.hero-card-back{animation:cardFloat 7s ease-in-out infinite reverse}
+@keyframes cardFloat{0%,100%{translate:0 0}50%{translate:0 -12px}}
+.floating-note{animation:cardFloat 5s ease-in-out infinite}
+.hero-controls{position:relative;z-index:3;display:flex;align-items:center;justify-content:center;gap:14px;padding:0 0 26px}
+.hero-controls>button{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:1px solid rgba(201,164,106,.6);background:rgba(245,242,235,.08);color:#f5f2eb;transition:.2s}
+.hero-controls>button:hover{background:var(--gold);color:#142d3d;transform:scale(1.08)}
+.hero-dots{display:flex;gap:8px}
+.hero-dots button{width:10px;height:10px;border-radius:99px;background:rgba(245,242,235,.35);transition:.3s;padding:0}
+.hero-dots button.active{width:34px;background:var(--gold)}
+.trust-marquee{overflow:hidden;background:var(--gold);color:#142d3d;font-weight:800;font-size:13px;padding:9px 0;white-space:nowrap}
+.marquee-track{display:inline-flex;animation:marquee 26s linear infinite}
+.trust-marquee:hover .marquee-track{animation-play-state:paused}
+@keyframes marquee{from{transform:translateX(0)}to{transform:translateX(50%)}}
+.reveal{opacity:0;transform:translateY(34px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.8,.25,1)}
+.reveal.inview{opacity:1;transform:none}
+.section-heading h2{position:relative}
+.role-grid{gap:16px}
+.role-card{border-radius:20px;padding:26px 10px;transition:transform .25s,box-shadow .25s,border-color .25s,background .25s}
+.role-card:hover{transform:translateY(-8px);border-color:var(--gold);background:linear-gradient(165deg,#fff,#f7efe0);box-shadow:0 20px 36px rgba(20,45,61,.15)}
+.role-avatar{width:64px;height:64px;font-size:24px;background:radial-gradient(circle at 30% 25%,#2a5875,#142d3d);box-shadow:0 10px 20px rgba(20,45,61,.25);transition:transform .3s}
+.role-card:hover .role-avatar{transform:scale(1.12) rotate(-4deg)}
+.task-group-card{border-radius:20px}
+.task-group-card:hover{transform:translateY(-7px) scale(1.02)}
+.task-group-icon{transition:transform .3s}
+.task-group-card:hover .task-group-icon{transform:rotate(-8deg) scale(1.12)}
+.slider-controls{display:flex;gap:8px;justify-content:flex-end;margin:-18px 0 12px}
+.slider-controls button{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px solid var(--gold);background:#fffdf8;color:var(--navy);transition:.2s}
+.slider-controls button:hover{background:var(--navy);color:var(--gold);transform:scale(1.08)}
+.showcase-slider{scroll-behavior:smooth;scrollbar-width:none}
+.showcase-slider::-webkit-scrollbar{display:none}
+.showcase-card,.product-card{position:relative}
+.showcase-card:hover,.product-card:hover{transform:translateY(-9px)}
+.product-cover{overflow:hidden}
+.product-card:hover .product-cover,.showcase-card:hover .product-cover{transform:scale(1.04)}
+.product-tabs button{transition:.25s}
+.product-tabs button:hover{transform:translateY(-2px);border-color:var(--gold)}
+.product-tabs button.selected{box-shadow:0 8px 18px rgba(20,45,61,.22)}
+.category-card{border-radius:18px}
+.category-card:hover{transform:translateY(-7px) rotate(-.4deg)}
+.category-icon{transition:transform .3s,background .3s}
+.category-card:hover .category-icon{transform:scale(1.15) rotate(-6deg);background:var(--navy);color:var(--gold)}
+.analysis-banner{position:relative;overflow:hidden;background:radial-gradient(500px 220px at 90% 0%,rgba(201,164,106,.35),transparent 60%),linear-gradient(135deg,#0e2231,#1d4258);transition:transform .3s,box-shadow .3s}
+.analysis-banner:hover{transform:translateY(-4px);box-shadow:0 22px 40px rgba(20,45,61,.25)}
+.learning-card,.support-card{border-radius:20px;transition:transform .3s,box-shadow .3s}
+.learning-card:hover,.support-card:hover{transform:translateY(-7px);box-shadow:0 20px 36px rgba(20,45,61,.14)}
+.supervisor-strip{transition:transform .3s,box-shadow .3s}
+.supervisor-strip:hover{transform:translateY(-3px);box-shadow:0 18px 36px rgba(20,45,61,.13)}
+.modal-backdrop{animation:fadeIn .25s ease both}
+.preview-modal,.checkout-modal,.admin-modal,.research-modal{animation:popIn .35s cubic-bezier(.2,.9,.3,1.2) both}
+.cart-drawer{animation:drawerIn .35s ease both}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes popIn{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes drawerIn{from{transform:translateX(-60px);opacity:.4}to{transform:none;opacity:1}}
+.whatsapp-float{animation:pulseWa 2.6s ease-in-out infinite}
+@keyframes pulseWa{0%,100%{box-shadow:0 12px 28px rgba(20,45,61,.28)}50%{box-shadow:0 12px 34px rgba(31,170,89,.55)}}
+@media(max-width:700px){.hero-grid{min-height:auto}.role-grid{display:flex;overflow-x:auto;padding:4px 20px 16px;scroll-snap-type:x mandatory}.role-card{flex:0 0 42vw;scroll-snap-align:start}.task-group-grid{display:flex;overflow-x:auto;padding-bottom:14px;scroll-snap-type:x mandatory}.task-group-card{flex:0 0 62vw;scroll-snap-align:start}.category-grid{display:flex;overflow-x:auto;padding-bottom:14px;scroll-snap-type:x mandatory}.category-card{flex:0 0 58vw;scroll-snap-align:start}}
+@media(prefers-reduced-motion:reduce){.marquee-track,.hero-card-main,.hero-card-back,.floating-note,.hero-bg i,.whatsapp-float{animation:none!important}.reveal{opacity:1;transform:none;transition:none}.slide-anim{animation:none}}

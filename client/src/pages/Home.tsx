@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 const STORE_PHONE = "0567054778";
 const STORE_WHATSAPP = "https://wa.me/966567054778";
@@ -14,6 +14,7 @@ import {
   BookOpen,
   Check,
   ChevronLeft,
+  ChevronRight,
   FileText,
   LayoutDashboard,
   Menu,
@@ -224,6 +225,19 @@ export default function Home() {
   const [tab, setTab] = useState("الكل");
   const [openGroup, setOpenGroup] = useState<{ kind: "role" | "task" | "category"; value: string } | null>(null);
   const [showcaseTab, setShowcaseTab] = useState("الأكثر طلبًا");
+  const [heroSlide, setHeroSlide] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const showcaseRef = useRef<HTMLDivElement>(null);
+  const heroSlides = [
+    { kicker: "حلول مدرسية تصنع الفرق", title: "كل سجل تحتاجه مدرستك،", accent: "في مكان واحد.", text: "سجلات إدارية ومدرسية مصممة بعناية لتمنحك تنظيمًا أوضح، إنجازًا أسرع، وملفات تليق بعملك التربوي.", cta: "تصفح المجمعات", href: "#groups", card: "سجل الاعتماد|المدرسي", tag: "اعتماد مدرسي", num: "01" },
+    { kicker: "منصات التحليل — 23 أداة", title: "حلّل نتائجك وتقويمك،", accent: "واخرج بخطة تحسين.", text: "أدوات تحليل النتائج ونافس والتقويم الذاتي وخطط التحسين بجوار ملفاتك، مع تحقق من قراءة الأرقام والمؤشرات.", cta: "افتح منصات التحليل", href: "/analysis", card: "منصات|التحليل", tag: "تحليل وتقويم", num: "23" },
+    { kicker: "معاينة قبل الشراء", title: "عاين أول 3 صفحات،", accent: "ثم اشترِ بثقة.", text: "معاينة PDF بعلامة مائية قبل الدفع، وتسليم Word وPDF فورًا بعد تأكيد STC Pay على جوالك وبريدك.", cta: "شاهد العروض", href: "#showcase", card: "معاينة|محمية", tag: "تسليم فوري", num: "3" },
+  ];
+  useEffect(() => { if (heroPaused) return; const t = setInterval(() => setHeroSlide((v) => (v + 1) % heroSlides.length), 5200); return () => clearInterval(t); }, [heroPaused]);
+  useEffect(() => { const onScroll = () => setScrolled(window.scrollY > 24); onScroll(); window.addEventListener("scroll", onScroll, { passive: true }); return () => window.removeEventListener("scroll", onScroll); }, []);
+  useEffect(() => { const els = Array.from(document.querySelectorAll(".site-shell .section, .site-shell .learning-paths, .site-shell .support-paths, .site-shell .benefits-section, .site-shell .newsletter, .site-shell .research-section, .site-shell .supervisor-strip, .site-shell .stats-strip")); els.forEach((el) => el.classList.add("reveal")); const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("inview"); io.unobserve(e.target); } }), { threshold: 0.08 }); els.forEach((el) => io.observe(el)); return () => io.disconnect(); }, []);
+  const scrollShowcase = (dir: number) => showcaseRef.current?.scrollBy({ left: dir * 560, behavior: "smooth" });
   const openGroupView = (kind: "role" | "task" | "category", value: string) => { setOpenGroup({ kind, value }); if (kind === "role") setRoleFilter(value as Role); if (kind === "category") setActiveCategory(value as Category); setTimeout(() => document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }), 50); };
   const closeGroupView = () => { setOpenGroup(null); setRoleFilter("الكل"); setActiveCategory("الكل"); setSearch(""); document.getElementById("groups")?.scrollIntoView({ behavior: "smooth" }); };
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -285,7 +299,7 @@ export default function Home() {
   return (
     <div dir="rtl" className="site-shell">
       <div className="announcement"><Sparkles size={15} /> ملفات مدرسية مرتبة، جاهزة للتعديل والطباعة <span>•</span> تسليم رقمي فوري بعد الدفع <button className="announcement-custom" onClick={() => setCustomOpen(true)}>اطلب ملفًا مخصصًا</button></div>
-      <header className="site-header">
+      <header className={`site-header ${scrolled ? "scrolled" : ""}`}>
         <div className="header-inner">
           <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="فتح القائمة"><Menu size={22} /></button>
           <a className="brand" href="#top" aria-label="التميز">
@@ -308,24 +322,32 @@ export default function Home() {
       </header>
 
       <main id="top">
-        <section className="hero-section">
-          <div className="hero-grid">
-            <div className="hero-copy">
-              <div className="eyebrow"><span></span> حلول مدرسية تصنع الفرق</div>
-              <h1>كل سجل تحتاجه مدرستك، <em>في مكان واحد.</em></h1>
-              <p>سجلات إدارية ومدرسية مصممة بعناية لتمنحك تنظيمًا أوضح، إنجازًا أسرع، وملفات تليق بعملك التربوي.</p>
-              <div className="hero-actions"><a className="primary-button" href="#groups">تصفح المجمعات <ArrowLeft size={18} /></a><button className="text-button" onClick={() => openGroupView("task", "الاعتماد والتقويم")}>اكتشف الأكثر طلبًا <ChevronLeft size={17} /></button></div>
+        <section className="hero-section" onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)}>
+          <div className="hero-bg" aria-hidden="true"><i className="blob blob-a" /><i className="blob blob-b" /><i className="blob blob-c" /></div>
+          <div className="hero-grid" key={heroSlide}>
+            <div className="hero-copy slide-anim">
+              <div className="eyebrow"><span></span> {heroSlides[heroSlide].kicker}</div>
+              <h1>{heroSlides[heroSlide].title} <em>{heroSlides[heroSlide].accent}</em></h1>
+              <p>{heroSlides[heroSlide].text}</p>
+              <div className="hero-actions"><a className="primary-button gold-button" href={heroSlides[heroSlide].href}>{heroSlides[heroSlide].cta} <ArrowLeft size={18} /></a><button className="text-button light" onClick={() => openGroupView("task", "الاعتماد والتقويم")}>اكتشف الأكثر طلبًا <ChevronLeft size={17} /></button></div>
               <div className="hero-proof"><div className="avatars"><span>م</span><span>ن</span><span>س</span><span>+</span></div><p><strong>معاينة قبل الشراء</strong><br /><small>أول 3 صفحات PDF بعلامة مائية</small></p></div>
             </div>
-            <div className="hero-visual">
+            <div className="hero-visual slide-anim">
               <div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div>
-              <div className="hero-card hero-card-back"><span>سجل</span><strong>01</strong><small>اعتماد مدرسي</small></div>
-              <div className="hero-card hero-card-main"><div className="card-topline"><span>التميز</span><span>٢٠٢٥ — ٢٠٢٦</span></div><div className="hero-document-icon"><FileText size={38} /></div><h3>سجل الاعتماد<br />المدرسي</h3><div className="document-lines"><i></i><i></i><i></i></div><span className="watermark">التميز</span></div>
+              <div className="hero-card hero-card-back"><span>التميز</span><strong>{heroSlides[heroSlide].num}</strong><small>{heroSlides[heroSlide].tag}</small></div>
+              <div className="hero-card hero-card-main"><div className="card-topline"><span>التميز</span><span>١٤٤٨ هـ</span></div><div className="hero-document-icon"><FileText size={38} /></div><h3>{heroSlides[heroSlide].card.split("|").map((line, i) => <span key={i}>{line}<br /></span>)}</h3><div className="document-lines"><i></i><i></i><i></i></div><span className="watermark">التميز</span></div>
               <div className="floating-note"><BadgeCheck size={18} /><span><strong>جودة موثوقة</strong><small>قوالب مدروسة بعناية</small></span></div>
               <div className="hero-stamp"><span>ملفات<br />جاهزة</span></div>
             </div>
           </div>
+          <div className="hero-controls">
+            <button aria-label="الشريحة السابقة" onClick={() => setHeroSlide((heroSlide + heroSlides.length - 1) % heroSlides.length)}><ChevronRight size={18} /></button>
+            <div className="hero-dots">{heroSlides.map((_, i) => <button key={i} aria-label={`شريحة ${i + 1}`} className={i === heroSlide ? "active" : ""} onClick={() => setHeroSlide(i)} />)}</div>
+            <button aria-label="الشريحة التالية" onClick={() => setHeroSlide((heroSlide + 1) % heroSlides.length)}><ChevronLeft size={18} /></button>
+          </div>
         </section>
+
+        <div className="trust-marquee" aria-hidden="true"><div className="marquee-track">{Array.from({ length: 2 }).map((_, k) => <span key={k}>معاينة 3 صفحات بعلامة مائية ✦ تسليم Word وPDF فورًا ✦ دفع STC Pay ✦ منصات تحليل 23 أداة ✦ إشراف تربوي معتمد ✦ دعم واتساب 0567054778 ✦&nbsp;</span>)}</div></div>
 
         <section className="stats-strip"><div><strong>{products.length}</strong><span>منتجًا في المتجر</span></div><div><strong>23</strong><span>أداة في منصات التحليل</span></div><div><strong>3 صفحات</strong><span>معاينة PDF بعلامة مائية</span></div><div><strong>STC Pay</strong><span>الدفع والتسليم الفوري</span></div></section>
 
@@ -337,7 +359,7 @@ export default function Home() {
 
         <section className="section task-groups-section"><div className="section-heading"><div><span className="section-kicker">مجمعات حسب المهمة</span><h2>اختر مهمتك، <em>تظهر سجلاتها.</em></h2></div><p>كل مجموعة في قسمها؛ لا نعرض كل السجلات في الصفحة الرئيسية.</p></div><div className="task-group-grid">{TASKS.map((task) => <button key={task} className="task-group-card" onClick={() => openGroupView("task", task)}><span className="task-group-icon"><ClipboardList size={22} /></span><strong>{task}</strong><small>{products.filter((x) => productTask(x) === task).length} سجلًا</small><span className="task-group-open">عرض المجموعة <ChevronLeft size={15} /></span></button>)}</div></section>
 
-        <section className="section showcase-section"><div className="section-heading"><div><span className="section-kicker">عروض تفاعلية</span><h2>مختارات <em>هذا الفصل.</em></h2></div><div className="product-tabs showcase-tabs">{["الأكثر طلبًا", "المجمعات", "الجديدة", "أقل من 50"].map((t) => <button key={t} className={showcaseTab === t ? "selected" : ""} onClick={() => setShowcaseTab(t)}>{t}</button>)}</div></div><div className="showcase-slider">{showcaseProducts.map((product) => <article className="showcase-card" key={product.id}><button className={`product-cover square ${product.tone}`} onClick={() => setPreview(product)} aria-label={`معاينة ${product.title}`}><span className="cover-label">{productTypeBadge(product)}</span><span className="cover-meta">التميز · ١٤٤٨ هـ</span><div className="cover-title"><strong>{product.title}</strong><small>{productTask(product)} · {productRole(product)}</small></div><span className="cover-watermark">التميز</span></button><div className="showcase-info"><span className="product-category">{product.category}</span><h3><a href={`/product/${product.id}`}>{product.title}</a></h3><div className="price-row"><strong className="price-now">{money(product.price)}</strong><small>شامل الضريبة</small></div><div className="product-card-actions"><button className="outline-button" onClick={() => setPreview(product)}>عرض سريع</button><button className="add-button" onClick={() => addToCart(product)}>أضف إلى السلة <Plus size={16} /></button></div></div></article>)}</div></section>
+        <section className="section showcase-section" id="showcase"><div className="section-heading"><div><span className="section-kicker">عروض تفاعلية</span><h2>مختارات <em>هذا الفصل.</em></h2></div><div className="product-tabs showcase-tabs">{["الأكثر طلبًا", "المجمعات", "الجديدة", "أقل من 50"].map((t) => <button key={t} className={showcaseTab === t ? "selected" : ""} onClick={() => setShowcaseTab(t)}>{t}</button>)}</div></div><div className="slider-controls"><button aria-label="تمرير العروض يمينًا" onClick={() => scrollShowcase(1)}><ChevronRight size={18} /></button><button aria-label="تمرير العروض يسارًا" onClick={() => scrollShowcase(-1)}><ChevronLeft size={18} /></button></div><div className="showcase-slider" ref={showcaseRef}>{showcaseProducts.map((product) => <article className="showcase-card" key={product.id}><button className={`product-cover square ${product.tone}`} onClick={() => setPreview(product)} aria-label={`معاينة ${product.title}`}><span className="cover-label">{productTypeBadge(product)}</span><span className="cover-meta">التميز · ١٤٤٨ هـ</span><div className="cover-title"><strong>{product.title}</strong><small>{productTask(product)} · {productRole(product)}</small></div><span className="cover-watermark">التميز</span></button><div className="showcase-info"><span className="product-category">{product.category}</span><h3><a href={`/product/${product.id}`}>{product.title}</a></h3><div className="price-row"><strong className="price-now">{money(product.price)}</strong><small>شامل الضريبة</small></div><div className="product-card-actions"><button className="outline-button" onClick={() => setPreview(product)}>عرض سريع</button><button className="add-button" onClick={() => addToCart(product)}>أضف إلى السلة <Plus size={16} /></button></div></div></article>)}</div></section>
 
         <section className="section categories-section" id="categories"><div className="section-heading"><div><span className="section-kicker">تسوق حسب احتياجك</span><h2>سجلات مصممة <em>لمهمتك.</em></h2></div><p>اختر القسم المناسب واستعرض مجموعة من النماذج العملية التي تساعدك على إنجاز أعمالك بثقة.</p></div><div className="category-grid">{categories.map((category) => <button key={category.label} className={`category-card ${activeCategory === category.label ? "active" : ""}`} onClick={() => openGroupView("category", category.label)}><span className="category-number">{category.icon}</span><span className="category-icon"><BookOpen size={22} /></span><strong>{category.label}</strong><small>{category.count}</small><ChevronLeft className="category-arrow" size={18} /></button>)}</div></section>
 
