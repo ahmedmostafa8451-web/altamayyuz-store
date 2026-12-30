@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1786750669477,
+      "tag": "0000_unusual_absorbing_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1786757847824,
+      "tag": "0001_adorable_mimic",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1786759759383,
+      "tag": "0002_jazzy_paladin",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1786760025522,
+      "tag": "0003_dazzling_king_cobra",
+      "breakpoints": true
+    }
+  ]
+}

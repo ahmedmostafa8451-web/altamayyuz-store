@@ -1,0 +1,209 @@
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/mysql2";
+import { InsertUser, users, orders, orderItems, InsertOrder, InsertOrderItem, productFiles, InsertProductFile } from "../drizzle/schema";
+import { ENV } from './_core/env';
+
+let _db: ReturnType<typeof drizzle> | null = null;
+
+// Lazily create the drizzle instance so local tooling can run without a DB.
+export async function getDb() {
+  if (!_db && process.env.DATABASE_URL) {
+    try {
+      _db = drizzle(process.env.DATABASE_URL);
+    } catch (error) {
+      console.warn("[Database] Failed to connect:", error);
+      _db = null;
+    }
+  }
+  return _db;
+}
+
+export async function upsertUser(user: InsertUser): Promise<void> {
+  if (!user.openId) {
+    throw new Error("User openId is required for upsert");
+  }
+
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot upsert user: database not available");
+    return;
+  }
+
+  try {
+    const values: InsertUser = {
+      openId: user.openId,
+    };
+    const updateSet: Record<string, unknown> = {};
+
+    const textFields = ["name", "email", "loginMethod"] as const;
+    type TextField = (typeof textFields)[number];
+
+    const assignNullable = (field: TextField) => {
+      const value = user[field];
+      if (value === undefined) return;
+      const normalized = value ?? null;
+      values[field] = normalized;
+      updateSet[field] = normalized;
+    };
+
+    textFields.forEach(assignNullable);
+
+    if (user.lastSignedIn !== undefined) {
+      values.lastSignedIn = user.lastSignedIn;
+      updateSet.lastSignedIn = user.lastSignedIn;
+    }
+    if (user.role !== undefined) {
+      values.role = user.role;
+      updateSet.role = user.role;
+    } else if (user.openId === ENV.ownerOpenId) {
+      values.role = 'admin';
+      updateSet.role = 'admin';
+    }
+
+    if (!values.lastSignedIn) {
+      values.lastSignedIn = new Date();
+    }
+
+    if (Object.keys(updateSet).length === 0) {
+      updateSet.lastSignedIn = new Date();
+    }
+
+    await db.insert(users).values(values).onDuplicateKeyUpdate({
+      set: updateSet,
+    });
+  } catch (error) {
+    console.error("[Database] Failed to upsert user:", error);
+    throw error;
+  }
+}
+
+export async function getUserByOpenId(openId: string) {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot get user: database not available");
+    return undefined;
+  }
+
+  const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
+
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function createOrder(order: InsertOrder, items: InsertOrderItem[]) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not available");
+  const result = await db.insert(orders).values(order);
+  const orderId = Number(result[0].insertId);
+  if (items.length > 0) {
+    await db.insert(orderItems).values(items.map((item) => ({ ...item, orderId })));
+  }
+  return { orderId };
+}
+
+export async function listOrders() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(orders);
+}
+
+export async function getOrderItems(orderId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
+}
+
+export async function upsertProductFile(file: InsertProductFile) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not available");
+  await db.insert(productFiles).values(file).onDuplicateKeyUpdate({
+    set: {
+      fileName: file.fileName,
+      fileKey: file.fileKey,
+      mimeType: file.mimeType,
+      fileSize: file.fileSize,
+      status: file.status ?? "uploaded",
+      previewText: file.previewText ?? null,
+      updatedAt: new Date(),
+    },
+  });
+  const rows = await db.select().from(productFiles).where(and(eq(productFiles.productId, file.productId), eq(productFiles.kind, file.kind ?? "word"))).limit(1);
+  return rows[0];
+}
+
+export async function getProductFile(productId: number, kind: "word" | "pdf" = "word") {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db.select().from(productFiles).where(and(eq(productFiles.productId, productId), eq(productFiles.kind, kind))).limit(1);
+  return rows[0];
+}
+
+export async function getOrder(orderId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+  return rows[0];
+}
+
+export async function markOrderPaid(orderId: number, paymentReference: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not available");
+  await db.update(orders).set({ status: "paid", paymentProvider: "stcpay", paymentReference }).where(eq(orders.id, orderId));
+  return getOrder(orderId);
+}
+
+export async function listProductFiles() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(productFiles);
+}
+
+export async function listCustomerPurchases(customerEmail: string) {
+  const db = await getDb();
+  if (!db || !customerEmail) return [];
+  return db
+    .select({
+      orderId: orders.id,
+      orderStatus: orders.status,
+      purchasedAt: orders.updatedAt,
+      productId: orderItems.productId,
+      productTitle: orderItems.productTitle,
+      quantity: orderItems.quantity,
+      fileName: productFiles.fileName,
+      kind: productFiles.kind,
+      fileSize: productFiles.fileSize,
+      fileStatus: productFiles.status,
+    })
+    .from(orders)
+    .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
+    .innerJoin(productFiles, eq(productFiles.productId, orderItems.productId))
+    .where(and(eq(orders.customerEmail, customerEmail), inArray(orders.status, ["paid", "fulfilled"])))
+    .orderBy(desc(orders.updatedAt));
+}
+
+export async function getCustomerDownload(customerEmail: string, orderId: number, productId: number, kind: "word" | "pdf" = "word") {
+  const db = await getDb();
+  if (!db || !customerEmail) return undefined;
+  const rows = await db
+    .select({
+      orderId: orders.id,
+      productId: orderItems.productId,
+      fileKey: productFiles.fileKey,
+      fileName: productFiles.fileName,
+      kind: productFiles.kind,
+      mimeType: productFiles.mimeType,
+      fileStatus: productFiles.status,
+    })
+    .from(orders)
+    .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
+    .innerJoin(productFiles, eq(productFiles.productId, orderItems.productId))
+    .where(and(
+      eq(orders.id, orderId),
+      eq(orderItems.productId, productId),
+      eq(orders.customerEmail, customerEmail),
+      inArray(orders.status, ["paid", "fulfilled"]),
+      eq(productFiles.status, "ready"),
+      eq(productFiles.kind, kind),
+    ))
+    .limit(1);
+  return rows[0];
+}

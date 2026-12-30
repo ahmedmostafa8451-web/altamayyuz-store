@@ -1,0 +1,278 @@
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { trpc } from "@/lib/trpc";
+import { getBundleLink } from "@/lib/catalogRelations";
+import { startLogin } from "@/const";
+import {
+  ArrowLeft,
+  Award,
+  BadgeCheck,
+  Brain,
+  BookOpenCheck,
+  BookOpen,
+  Check,
+  ChevronLeft,
+  FileText,
+  LayoutDashboard,
+  Menu,
+  Minus,
+  PackageCheck,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  RotateCcw,
+  Send,
+  ShoppingBag,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Truck,
+  X,
+  GraduationCap,
+  HeartPulse,
+  ShieldAlert,
+  ClipboardCheck,
+  CalendarDays,
+  Compass,
+  ClipboardList,
+  Loader2,
+} from "lucide-react";
+
+type Category = "الكل" | "الاعتماد المدرسي" | "رائد النشاط" | "التوجيه الطلابي" | "سجلات الشؤون التعليمية" | "سجلات شؤون الطلاب" | "سجلات الشؤون المدرسية" | "ملفات ISO" | "مجمعات خاصة";
+
+type Product = {
+  id: number;
+  title: string;
+  category: Exclude<Category, "الكل">;
+  description: string;
+  price: number;
+  pages: number;
+  featured?: boolean;
+  tone: string;
+  bundleId?: number;
+};
+
+type CartItem = Product & { quantity: number };
+
+const professionalSpecialties = ["اللغة العربية", "الرياضيات", "العلوم", "اللغة الإنجليزية", "الدراسات الاجتماعية", "التربية الإسلامية", "الحاسب الآلي", "التربية الفنية", "التربية البدنية", "التخصصات التربوية"];
+
+const categories: { label: Exclude<Category, "الكل">; icon: string; count: string }[] = [
+  { label: "الاعتماد المدرسي", icon: "01", count: "12 سجلًا" },
+  { label: "رائد النشاط", icon: "02", count: "9 سجلات" },
+  { label: "التوجيه الطلابي", icon: "03", count: "مجمع + سجل" },
+  { label: "سجلات الشؤون التعليمية", icon: "04", count: "13 سجلًا" },
+  { label: "سجلات شؤون الطلاب", icon: "05", count: "15 سجلًا" },
+  { label: "سجلات الشؤون المدرسية", icon: "06", count: "20 سجلًا" },
+  { label: "ملفات ISO", icon: "07", count: "3 ملفات" },
+  { label: "مجمعات خاصة", icon: "08", count: "مجمعان" },
+];
+
+export const products: Product[] = [
+  { id: 1, title: "سجل الاعتماد المدرسي المتكامل", category: "الاعتماد المدرسي", description: "حزمة منظمة لتوثيق مؤشرات الاعتماد المدرسي ومتابعة الأدلة والشواهد.", price: 79, pages: 86, featured: true, tone: "navy" },
+  { id: 2, title: "سجل خطة رائد النشاط", category: "رائد النشاط", description: "سجل عملي لتخطيط البرامج والفعاليات والإنجازات طوال العام الدراسي.", price: 29, pages: 72, featured: true, tone: "gold" },
+  { id: 3, title: "سجل التوجيه والإرشاد الطلابي", category: "التوجيه الطلابي", description: "نماذج مرتبة للمتابعة والإرشاد والخطط الفردية وتقارير الحالات.", price: 39, pages: 94, featured: true, tone: "teal" },
+  { id: 4, title: "سجل وكيل الشؤون التعليمية", category: "سجلات الشؤون التعليمية", bundleId: 8, description: "مرجع إداري متكامل لمهام الوكيل ومحاضر الاجتماعات وسجلات المتابعة.", price: 34, pages: 78, tone: "slate" },
+  { id: 5, title: "سجل الشواهد والإنجاز المدرسي", category: "الاعتماد المدرسي", description: "قوالب جاهزة لتجميع الشواهد وتنظيم ملفات الإنجاز المدرسية.", price: 24, pages: 64, tone: "plum" },
+  { id: 6, title: "سجل البرامج والأنشطة الطلابية", category: "رائد النشاط", description: "نماذج مرنة لتوثيق البرامج والمبادرات والميزانيات والتقييم.", price: 22, pages: 58, tone: "orange" },
+  { id: 7, title: "حزمة التميز الشاملة للسجلات المدرسية", category: "الاعتماد المدرسي", description: "حزمة كاملة تضم مجموعة واسعة من السجلات والنماذج بصيغة Word قابلة للتعديل.", price: 189, pages: 680, featured: true, tone: "navy" },
+  { id: 8, title: "المجمع الكامل لسجلات الشؤون التعليمية", category: "سجلات الشؤون التعليمية", description: "مجمع مستقل يضم سجلات الشؤون التعليمية الواردة في الملف المرفق بصيغة Word قابلة للتعديل.", price: 129, pages: 240, featured: true, tone: "slate" },
+  { id: 9, title: "سجل توزيع الانتظار اليومي", category: "سجلات الشؤون التعليمية", bundleId: 8, description: "سجل لتنظيم توزيع حصص الانتظار اليومية وتوثيق التنفيذ والتوقيع.", price: 12, pages: 18, tone: "slate" },
+  { id: 10, title: "سجل المناوبة والإشراف اليومي", category: "سجلات الشؤون التعليمية", bundleId: 8, description: "نموذج عملي لمتابعة المناوبة والإشراف اليومي داخل المدرسة.", price: 12, pages: 16, tone: "slate" },
+  { id: 11, title: "سجل تقرير المناوبة اليومي", category: "سجلات الشؤون التعليمية", bundleId: 8, description: "سجل لتوثيق تقرير المناوبة اليومية والملاحظات والإجراءات المتخذة.", price: 10, pages: 14, tone: "slate" },
+  { id: 12, title: "مهام لجان الاختبارات", category: "سجلات الشؤون التعليمية", bundleId: 8, description: "نماذج تنظيم مهام لجان الاختبارات وتوزيع المسؤوليات والمتابعة.", price: 15, pages: 22, tone: "slate" },
+  { id: 13, title: "الخطة الفصلية لتوزيع المادة الدراسية", category: "سجلات الشؤون التعليمية", bundleId: 8, description: "خطة فصلية منظمة لتوزيع المادة الدراسية ومتابعة الإنجاز.", price: 15, pages: 20, tone: "slate" },
+  { id: 14, title: "سجل محضر فتح مظروف أسئلة", category: "سجلات الشؤون التعليمية", bundleId: 8, description: "محضر رسمي لتوثيق فتح مظاريف الأسئلة وفق إجراءات الاختبارات.", price: 10, pages: 10, tone: "slate" },
+  { id: 15, title: "سجل محضر مخالفة الأنظمة والتعليمات", category: "سجلات الشؤون التعليمية", bundleId: 8, description: "نموذج محضر لتوثيق مخالفات الأنظمة والتعليمات والإجراءات المرتبطة بها.", price: 10, pages: 12, tone: "slate" },
+  { id: 16, title: "سجل كشف الغياب اليومي للطلاب في الاختبارات", category: "سجلات الشؤون التعليمية", bundleId: 8, description: "كشف يومي لمتابعة غياب الطلاب أثناء الاختبارات وتوثيق البيانات.", price: 12, pages: 18, tone: "slate" },
+  { id: 17, title: "سجل تسليم أوراق الإجابة", category: "سجلات الشؤون التعليمية", bundleId: 8, description: "سجل لضبط تسليم أوراق الإجابة وتوثيق الاستلام والتنظيم.", price: 10, pages: 12, tone: "slate" },
+  { id: 18, title: "سجل تسليم واستلام أوراق إجابات الاختبار", category: "سجلات الشؤون التعليمية", bundleId: 8, description: "نموذج متكامل لتوثيق تسليم واستلام أوراق إجابات الاختبارات.", price: 12, pages: 14, tone: "slate" },
+  { id: 19, title: "سجل تعديل درجة", category: "سجلات الشؤون التعليمية", bundleId: 8, description: "نموذج رسمي لتوثيق طلبات تعديل الدرجات واعتماد الإجراءات.", price: 10, pages: 10, tone: "slate" },
+  { id: 20, title: "مجمع سجلات وكيل شؤون الطلاب", category: "سجلات شؤون الطلاب", description: "مجمع مستقل يضم 15 سجلًا لعمل وكيل شؤون الطلاب بصيغة Word قابلة للتعديل.", price: 149, pages: 310, featured: true, tone: "teal" },
+  { id: 21, title: "سجل طلب تحويل إلى التعليم العام", category: "سجلات شؤون الطلاب", bundleId: 20, description: "نموذج طلب تحويل من مدارس التحفيظ والمعاهد العلمية إلى التعليم العام.", price: 12, pages: 18, tone: "teal" },
+  { id: 22, title: "سجل البيانات الشخصية للطالب", category: "سجلات شؤون الطلاب", bundleId: 20, description: "استمارة منظمة لجمع البيانات الشخصية الأساسية للطالب.", price: 10, pages: 12, tone: "teal" },
+  { id: 23, title: "سجل تسليم المقررات الدراسية للطالب", category: "سجلات شؤون الطلاب", bundleId: 20, description: "سجل لتوثيق تسليم المقررات الدراسية للطلاب.", price: 10, pages: 12, tone: "teal" },
+  { id: 24, title: "سجل الطلاب المتأخرين صباحًا", category: "سجلات شؤون الطلاب", bundleId: 20, description: "كشف لمتابعة الطلاب المتأخرين عن الاصطفاف وبداية الدوام.", price: 10, pages: 12, tone: "teal" },
+  { id: 25, title: "سجل تحويل طالب متكرر الغياب", category: "سجلات شؤون الطلاب", bundleId: 20, description: "نموذج تحويل الطالب المتكرر الغياب لوكيل شؤون الطلاب.", price: 10, pages: 12, tone: "teal" },
+  { id: 26, title: "سجل كشف حضور وغياب طلاب المدرسة", category: "سجلات شؤون الطلاب", bundleId: 20, description: "كشف منظم لمتابعة حضور وغياب طلاب المدرسة.", price: 12, pages: 18, tone: "teal" },
+  { id: 27, title: "سجل استئذان الطالب أثناء الدوام الرسمي", category: "سجلات شؤون الطلاب", bundleId: 20, description: "سجل لتوثيق استئذان الطلاب أثناء ساعات الدوام.", price: 10, pages: 12, tone: "teal" },
+  { id: 28, title: "سجل الطلاب المستحقين للإعانة والمكافأة", category: "سجلات شؤون الطلاب", bundleId: 20, description: "كشف بأسماء الطلاب المستحقين للإعانة والمكافأة.", price: 10, pages: 12, tone: "teal" },
+  { id: 29, title: "سجل الحالات المرضية في المدرسة", category: "سجلات شؤون الطلاب", bundleId: 20, description: "كشف لتوثيق الحالات المرضية ومتابعة بياناتها داخل المدرسة.", price: 10, pages: 12, tone: "teal" },
+  { id: 30, title: "سجل إبلاغ عن حالة طالب", category: "سجلات شؤون الطلاب", bundleId: 20, description: "نموذج إبلاغ ومتابعة لحالة طالب تحتاج إلى إجراء أو دعم.", price: 10, pages: 12, tone: "teal" },
+  { id: 31, title: "سجل تحويل طالب لوكيل شؤون الطلاب", category: "سجلات شؤون الطلاب", bundleId: 20, description: "نموذج تحويل الطالب ومتابعة الإجراء الإداري المناسب.", price: 10, pages: 12, tone: "teal" },
+  { id: 32, title: "سجل البرامج الإرشادية المقدمة للطلاب", category: "سجلات شؤون الطلاب", bundleId: 20, description: "سجل لتوثيق البرامج الإرشادية المقدمة للطلاب.", price: 12, pages: 16, tone: "teal" },
+  { id: 33, title: "سجل التقرير الفصلي للإرشاد الطلابي", category: "سجلات شؤون الطلاب", bundleId: 20, description: "نموذج تقرير فصلي لأعمال وبرامج الإرشاد الطلابي.", price: 12, pages: 16, tone: "teal" },
+  { id: 34, title: "سجل حضور الطلاب لمجالات وجماعات النشاط", category: "سجلات شؤون الطلاب", bundleId: 20, description: "كشف حضور الطلاب في مجالات وجماعات النشاط المدرسي.", price: 10, pages: 12, tone: "teal" },
+  { id: 35, title: "سجل موافقة ولي الأمر على نشاط مدرسي", category: "سجلات شؤون الطلاب", bundleId: 20, description: "نموذج موافقة ولي الأمر لمشاركة الطالب في نشاط مدرسي.", price: 10, pages: 10, tone: "teal" },
+  { id: 36, title: "مجمع سجلات وكيل الشؤون المدرسية", category: "سجلات الشؤون المدرسية", description: "مجمع مستقل يضم 20 سجلًا للشؤون المدرسية بصيغة Word قابلة للتعديل.", price: 179, pages: 390, featured: true, tone: "plum" },
+  { id: 37, title: "سجل العمل الرسمي", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "سجل تنظيم العمل الرسمي ودوام الموظفين داخل المدرسة.", price: 10, pages: 16, tone: "plum" },
+  { id: 38, title: "سجل تنبيه على تأخر أو انصراف", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "نموذج تنبيه على التأخر أو الانصراف المبكر.", price: 10, pages: 12, tone: "plum" },
+  { id: 39, title: "سجل قرار حسم ساعات التأخر والانصراف المبكر", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "قرار حسم مجموع ساعات التأخر والخروج المبكر.", price: 12, pages: 14, tone: "plum" },
+  { id: 40, title: "سجل مساءلة غياب", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "نموذج مساءلة غياب وطلب إفادة الموظف.", price: 10, pages: 14, tone: "plum" },
+  { id: 41, title: "سجل قرار حسم غياب", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "قرار حسم غياب الموظف وفق النموذج الإداري.", price: 10, pages: 12, tone: "plum" },
+  { id: 42, title: "سجل استئذان الموظف أثناء الدوام الرسمي", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "سجل لتوثيق استئذان الموظفين أثناء الدوام الرسمي.", price: 10, pages: 12, tone: "plum" },
+  { id: 43, title: "سجل طلب صيانة", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "نموذج طلب ومتابعة أعمال الصيانة المدرسية.", price: 10, pages: 12, tone: "plum" },
+  { id: 44, title: "سجل موافقة ولي الأمر على النقل المدرسي", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "استمارة موافقة ولي الأمر للاشتراك في النقل المدرسي.", price: 10, pages: 12, tone: "plum" },
+  { id: 45, title: "سجل موجودات المستودع", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "سجل جرد ومتابعة موجودات المستودع المدرسي.", price: 12, pages: 16, tone: "plum" },
+  { id: 46, title: "سجل استلام العهدة", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "نموذج توثيق استلام العهد والأدوات المدرسية.", price: 10, pages: 12, tone: "plum" },
+  { id: 47, title: "سجل محضر فقد أو إتلاف مواد", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "محضر توثيق فقد أو إتلاف المواد والإجراءات المرتبطة.", price: 10, pages: 12, tone: "plum" },
+  { id: 48, title: "سجل استعارة كتب للطلاب", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "سجل متابعة استعارة الكتب للطلاب.", price: 10, pages: 12, tone: "plum" },
+  { id: 49, title: "سجل استعارة كتب للموظفين", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "سجل متابعة استعارة الكتب للموظفين.", price: 10, pages: 12, tone: "plum" },
+  { id: 50, title: "سجل زيارات الفصول", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "نموذج لتوثيق زيارات الفصول والملاحظات.", price: 10, pages: 12, tone: "plum" },
+  { id: 51, title: "سجل التردد اليومي", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "سجل متابعة التردد اليومي وفق النموذج الإداري.", price: 10, pages: 12, tone: "plum" },
+  { id: 52, title: "سجل جرد المختبر والمواد الكيميائية", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "سجل جرد المختبر والمواد الكيميائية ومتابعة الكميات.", price: 12, pages: 16, tone: "plum" },
+  { id: 53, title: "سجل الناقص والزائد والتالف في المختبر", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "سجل حصر الناقص والزائد والتالف في المختبر.", price: 10, pages: 14, tone: "plum" },
+  { id: 54, title: "الخطة الفصلية للتجارب العملية", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "خطة فصلية لتنظيم التجارب العملية ومتابعة تنفيذها.", price: 12, pages: 16, tone: "plum" },
+  { id: 55, title: "سجل تنفيذ التجارب العملية", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "سجل توثيق تنفيذ التجارب العملية في المدرسة.", price: 10, pages: 12, tone: "plum" },
+  { id: 56, title: "سجل جرد المعامل", category: "سجلات الشؤون المدرسية", bundleId: 36, description: "سجل جرد المعامل ومتابعة الأدوات والتجهيزات.", price: 10, pages: 12, tone: "plum" },
+  { id: 57, title: "ملف نظام إدارة الجودة ISO", category: "ملفات ISO", description: "ملف منظم لتوثيق سياسات الجودة وإجراءاتها ومؤشرات المتابعة داخل المدرسة.", price: 39, pages: 96, featured: true, tone: "navy" },
+  { id: 58, title: "نماذج وإجراءات الأمن والسلامة ISO", category: "ملفات ISO", description: "نماذج عملية لتوثيق المخاطر والإجراءات التصحيحية وخطط الاستجابة.", price: 29, pages: 68, tone: "slate" },
+  { id: 59, title: "حزمة ملفات الجودة والاعتماد ISO", category: "ملفات ISO", description: "حزمة متكاملة من النماذج والسياسات وقوائم التحقق لدعم جاهزية المدرسة.", price: 89, pages: 240, featured: true, tone: "plum" },
+  { id: 60, title: "مجمع التقويم الذاتي", category: "مجمعات خاصة", description: "مجمع متكامل ومنظم لملفات التقويم الذاتي المدرسي بصيغة Word قابلة للتعديل.", price: 450, pages: 520, featured: true, tone: "gold" },
+  { id: 61, title: "مجمع سجلات التوجيه الطلابي", category: "التوجيه الطلابي", description: "مجمع متكامل لسجلات التوجيه والإرشاد الطلابي بصيغة Word قابلة للتعديل.", price: 300, pages: 360, featured: true, tone: "teal" },
+  { id: 62, title: "مجمع الخطة التشغيلية ومتابعة التنفيذ والبرامج", category: "مجمعات خاصة", description: "مجمع متكامل لتخطيط الأعمال والبرامج ومتابعة التنفيذ وقياس الإنجاز بصيغة Word قابلة للتعديل.", price: 500, pages: 620, featured: true, tone: "navy" },
+  { id: 63, title: "تحليل النتائج", category: "مجمعات خاصة", description: "ملف عملي لتحليل نتائج الطلاب واستخراج المؤشرات والقرارات التطويرية بصيغة Word قابلة للتعديل.", price: 100, pages: 86, featured: true, tone: "gold" },
+];
+
+const money = (value: number) => `${value.toFixed(2)} ر.س`;
+
+export type PriceFilter = "all" | "under50" | "50to150" | "over150";
+
+export const filterAndSortProducts = (items: Product[], activeCategory: Category, search: string, priceFilter: PriceFilter = "all") => items
+  .filter((product) => {
+    const matchesCategory = activeCategory === "الكل" || product.category === activeCategory;
+    const query = search.trim();
+    const matchesSearch = !query || `${product.title} ${product.category} ${product.description}`.includes(query);
+    const matchesPrice = priceFilter === "all"
+      || (priceFilter === "under50" && product.price < 50)
+      || (priceFilter === "50to150" && product.price >= 50 && product.price <= 150)
+      || (priceFilter === "over150" && product.price > 150);
+    return matchesCategory && matchesSearch && matchesPrice;
+  })
+  .sort((a, b) => b.price - a.price);
+
+export default function Home() {
+  const [activeCategory, setActiveCategory] = useState<Category>("الكل");
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [search, setSearch] = useState("");
+  const [priceFilter, setPriceFilter] = useState<PriceFilter>("all");
+  const [preview, setPreview] = useState<Product | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [researchOpen, setResearchOpen] = useState(false);
+  const [researchSent, setResearchSent] = useState(false);
+  const [researchDraft, setResearchDraft] = useState("");
+  const [researchMessages, setResearchMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
+  const orderCreate = trpc.orders.create.useMutation({
+    onSuccess: () => { toast.success("تم إنشاء طلبك. أكمل دفع STC Pay برمز التحقق المرسل إلى جوالك."); setCheckoutOpen(false); },
+    onError: () => toast.error("تعذر حفظ الطلب، حاول مرة أخرى."),
+  });
+  const protectedPreview = trpc.files.preview.useQuery({ productId: preview?.id ?? 0 }, { enabled: Boolean(preview), retry: false });
+  const researchChat = trpc.research.chat.useMutation({
+    onSuccess: (response) => setResearchMessages((current) => [...current, { role: "assistant", content: response.content }]),
+    onError: () => toast.error("تعذر الاتصال بمساعد الأبحاث، حاول مرة أخرى."),
+  });
+  const sendResearchMessage = () => {
+    const content = researchDraft.trim();
+    if (!content || researchChat.isPending) return;
+    const next = [...researchMessages, { role: "user" as const, content }];
+    setResearchMessages(next);
+    setResearchDraft("");
+    researchChat.mutate({ messages: next });
+  };
+
+  const filteredProducts = useMemo(() => filterAndSortProducts(products, activeCategory, search, priceFilter), [activeCategory, search, priceFilter]);
+
+  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+  const addToCart = (product: Product) => {
+    setCart((current) => {
+      const existing = current.find((item) => item.id === product.id);
+      if (existing) return current.map((item) => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item);
+      return [...current, { ...product, quantity: 1 }];
+    });
+    toast.success("تمت إضافة السجل إلى السلة");
+  };
+
+  const updateQuantity = (id: number, delta: number) => setCart((current) => current.flatMap((item) => item.id === id ? [{ ...item, quantity: item.quantity + delta }].filter((next) => next.quantity > 0) : [item]));
+  const removeItem = (id: number) => setCart((current) => current.filter((item) => item.id !== id));
+
+  return (
+    <div dir="rtl" className="site-shell">
+      <div className="announcement"><Sparkles size={15} /> ملفات مدرسية مرتبة، جاهزة للتعديل والطباعة <span>•</span> تسليم رقمي فوري بعد الدفع</div>
+      <header className="site-header">
+        <div className="header-inner">
+          <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="فتح القائمة"><Menu size={22} /></button>
+          <a className="brand" href="#top" aria-label="التميز">
+            <span className="brand-mark"><FileText size={22} /></span>
+            <span><strong>التميز</strong><small>للسجلات المدرسية</small></span>
+          </a>
+          <nav className={`main-nav ${menuOpen ? "is-open" : ""}`}>
+            <a href="#top" onClick={() => setMenuOpen(false)}>الرئيسية</a>
+            <a href="#categories" onClick={() => setMenuOpen(false)}>التصنيفات</a>
+            <a href="#products" onClick={() => setMenuOpen(false)}>المنتجات</a>
+            <a href="#why" onClick={() => setMenuOpen(false)}>لماذا التميز؟</a>
+            <a href="#research" onClick={() => { setMenuOpen(false); setResearchOpen(true); }}>اطلب بحثًا</a>
+          </nav>
+          <div className="header-actions">
+            <label className="header-search"><Search size={17} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث عن سجل..." /></label>
+            <a className="account-trigger" href="/account" aria-label="حسابي"><PackageCheck size={18} /><span>حسابي</span></a>
+            <button className="icon-button cart-trigger" onClick={() => setCartOpen(true)} aria-label="السلة"><ShoppingBag size={20} />{cartCount > 0 && <b>{cartCount}</b>}</button>
+          </div>
+        </div>
+      </header>
+
+      <main id="top">
+        <section className="hero-section">
+          <div className="hero-grid">
+            <div className="hero-copy">
+              <div className="eyebrow"><span></span> حلول مدرسية تصنع الفرق</div>
+              <h1>كل سجل تحتاجه مدرستك، <em>في مكان واحد.</em></h1>
+              <p>سجلات إدارية ومدرسية مصممة بعناية لتمنحك تنظيمًا أوضح، إنجازًا أسرع، وملفات تليق بعملك التربوي.</p>
+              <div className="hero-actions"><a className="primary-button" href="#products">تصفح السجلات <ArrowLeft size={18} /></a><button className="text-button" onClick={() => setActiveCategory("الاعتماد المدرسي")}>اكتشف الأكثر طلبًا <ChevronLeft size={17} /></button></div>
+              <div className="hero-proof"><div className="avatars"><span>م</span><span>ن</span><span>س</span><span>+</span></div><p><strong>اختيار أكثر من ١,٢٠٠ مدرسة</strong><br /><small>جودة تواكب يومك الدراسي</small></p></div>
+            </div>
+            <div className="hero-visual">
+              <div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div>
+              <div className="hero-card hero-card-back"><span>سجل</span><strong>01</strong><small>اعتماد مدرسي</small></div>
+              <div className="hero-card hero-card-main"><div className="card-topline"><span>التميز</span><span>٢٠٢٥ — ٢٠٢٦</span></div><div className="hero-document-icon"><FileText size={38} /></div><h3>سجل الاعتماد<br />المدرسي</h3><div className="document-lines"><i></i><i></i><i></i></div><span className="watermark">التميز</span></div>
+              <div className="floating-note"><BadgeCheck size={18} /><span><strong>جودة موثوقة</strong><small>قوالب مدروسة بعناية</small></span></div>
+              <div className="hero-stamp"><span>ملفات<br />جاهزة</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section className="stats-strip"><div><strong>43+</strong><span>سجلًا متخصصًا</span></div><div><strong>100%</strong><span>ملفات قابلة للتعديل</span></div><div><strong>فوري</strong><span>تسليم بعد الدفع</span></div><div><strong>آمن</strong><span>دفع إلكتروني موثوق</span></div></section>
+
+        <section className="section categories-section" id="categories"><div className="section-heading"><div><span className="section-kicker">تسوق حسب احتياجك</span><h2>سجلات مصممة <em>لمهمتك.</em></h2></div><p>اختر القسم المناسب واستعرض مجموعة من النماذج العملية التي تساعدك على إنجاز أعمالك بثقة.</p></div><div className="category-grid">{categories.map((category) => <button key={category.label} className={`category-card ${activeCategory === category.label ? "active" : ""}`} onClick={() => { setActiveCategory(category.label); document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }}><span className="category-number">{category.icon}</span><span className="category-icon"><BookOpen size={22} /></span><strong>{category.label}</strong><small>{category.count}</small><ChevronLeft className="category-arrow" size={18} /></button>)}</div></section>
+
+        <section className="learning-paths" id="learning-paths"><div className="section-heading"><div><span className="section-kicker">مسارات تعليمية جديدة</span><h2>تعلّم، طوّر،<br /><em>واصنع أثرًا.</em></h2></div><p className="learning-intro">إلى جانب السجلات المدرسية، يقدم متجر التميز مسارات مساندة للموهوبين والمعلمين الراغبين في الاستعداد للرخصة المهنية.</p></div><div className="learning-grid"><article className="learning-card gifted"><div className="learning-icon"><Brain size={27} /></div><span className="section-kicker">مسار الموهوبين</span><h3>رعاية الموهبة وصناعة الفرص</h3><p>نماذج وأفكار وخطط تساعد المدارس على اكتشاف الموهوبين، متابعة تقدمهم، وتوثيق البرامج والمبادرات.</p><button className="outline-button" onClick={() => toast.info("سيتم تجهيز منتجات مسار الموهوبين قريبًا")}>استكشف المسار <ChevronLeft size={14} /></button></article><article className="learning-card license"><div className="learning-icon"><Award size={27} /></div><span className="section-kicker">التدريب على الرخصة المهنية</span><h3>استعد بثقة لكل تخصص</h3><p>مواد تدريبية ومراجعات منظمة للرخصة المهنية، تشمل التخصصات التربوية والتخصصات العامة.</p><div className="specialty-chips">{professionalSpecialties.slice(0, 6).map((specialty) => <span key={specialty}>{specialty}</span>)}</div><button className="outline-button" onClick={() => toast.info(`يشمل المسار ${professionalSpecialties.length} تخصصات ومسارات تدريبية`) }>عرض جميع التخصصات <GraduationCap size={15} /></button></article></div><div className="manager-note"><img className="manager-photo" src="/manus-storage/ahmed-shabana-portrait_eef41714.png" alt="الأستاذ أحمد شبانه" /><div className="manager-seal"><BookOpenCheck size={22} /></div><div><span className="section-kicker">إشراف وإدارة المتجر</span><h3>الأستاذ أحمد شبانه</h3><p>مدرب إدارة مدرسية معتمد، يشرف على تطوير محتوى التميز لخدمة الميدان التعليمي.</p></div><BadgeCheck size={21} /></div></section>
+
+        <section className="support-paths"><div className="section-heading"><div><span className="section-kicker">مسارات داعمة للمدرسة</span><h2>رعاية وصيانة،<br /><em>بمنهجية واضحة.</em></h2></div><p className="learning-intro">أدوات عملية تساعد فرق المدرسة على دعم صحة الطلاب وتعزيز بيئة آمنة ومنظمة.</p></div><div className="support-grid"><article className="support-card health"><div className="support-icon"><HeartPulse size={27} /></div><div><span className="section-kicker">مسار المرشد الصحي</span><h3>صحة الطالب أولًا</h3><p>سجلات ونماذج للمتابعة الصحية، التوعية، الحالات المرضية، والتقارير الصحية المدرسية.</p><button className="outline-button" onClick={() => toast.info("سيتم تجهيز منتجات المرشد الصحي قريبًا")}>استكشف المسار <ChevronLeft size={14} /></button></div></article><article className="support-card safety"><div className="support-icon"><ShieldAlert size={27} /></div><div><span className="section-kicker">مسار مسؤول الأمن والسلامة</span><h3>مدرسة أكثر أمانًا</h3><p>نماذج وخطط للتفقد، الإخلاء، إدارة المخاطر، وتوثيق إجراءات الأمن والسلامة.</p><button className="outline-button" onClick={() => toast.info("سيتم تجهيز منتجات الأمن والسلامة قريبًا")}>استكشف المسار <ChevronLeft size={14} /></button></div></article><article className="support-card iso"><div className="support-icon"><ClipboardCheck size={27} /></div><div><span className="section-kicker">ملفات ISO</span><h3>معايير، جودة، واعتماد</h3><p>نماذج وملفات تنظيمية تساعد على توثيق إجراءات الجودة والاستعداد لمتطلبات المعايير والاعتماد.</p><button className="outline-button" onClick={() => { setActiveCategory("ملفات ISO"); document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }}>استكشف ملفات ISO <ChevronLeft size={14} /></button></div></article><article className="support-card self-evaluation"><div className="support-icon"><CalendarDays size={27} /></div><div><span className="section-kicker">مجمعات خاصة</span><h3>مجمع التقويم الذاتي</h3><p>مجمع شامل يساعد المدرسة على تنظيم ملفات التقويم الذاتي والمتابعة والتوثيق في مكان واحد.</p><button className="outline-button" onClick={() => { setActiveCategory("مجمعات خاصة"); document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }}>عرض المجمع <ChevronLeft size={14} /></button></div></article><article className="support-card guidance"><div className="support-icon"><Compass size={27} /></div><div><span className="section-kicker">مجمعات التوجيه</span><h3>مجمع سجلات التوجيه الطلابي</h3><p>مجموعة منظمة لدعم أعمال التوجيه والإرشاد الطلابي والمتابعة والتوثيق المدرسي.</p><button className="outline-button" onClick={() => { setActiveCategory("التوجيه الطلابي"); document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }}>عرض المجمع <ChevronLeft size={14} /></button></div></article><article className="support-card operations"><div className="support-icon"><ClipboardList size={27} /></div><div><span className="section-kicker">مجمعات الإدارة المدرسية</span><h3>الخطة التشغيلية ومتابعة التنفيذ</h3><p>مجمع عملي يجمع الخطة التشغيلية والبرامج ومؤشرات المتابعة وتوثيق نسب الإنجاز.</p><button className="outline-button" onClick={() => { setActiveCategory("مجمعات خاصة"); document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }}>عرض المجمع <ChevronLeft size={14} /></button></div></article></div></section>
+
+        <section className="section products-section" id="products"><div className="section-heading product-heading"><div><span className="section-kicker">منتجات مختارة</span><h2>{activeCategory === "الكل" ? <>الأكثر طلبًا <em>هذا الفصل.</em></> : <>{activeCategory} <em>بجودة التميز.</em></>}</h2></div><div className="filter-pills"><button className={activeCategory === "الكل" ? "selected" : ""} onClick={() => setActiveCategory("الكل")}>الكل</button>{categories.map((category) => <button key={category.label} className={activeCategory === category.label ? "selected" : ""} onClick={() => setActiveCategory(category.label)}>{category.label}</button>)}</div></div><div className="catalog-toolbar"><label className="catalog-search"><Search size={18} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث باسم السجل أو التصنيف أو الوصف..." aria-label="البحث المتقدم في المنتجات" />{search && <button type="button" onClick={() => setSearch("")} aria-label="مسح البحث"><X size={16} /></button>}</label><label className="price-filter"><SlidersHorizontal size={16} /><span>السعر</span><select value={priceFilter} onChange={(event) => setPriceFilter(event.target.value as PriceFilter)} aria-label="تصفية المنتجات حسب السعر"><option value="all">كل الأسعار</option><option value="under50">أقل من 50 ر.س</option><option value="50to150">من 50 إلى 150 ر.س</option><option value="over150">أكثر من 150 ر.س</option></select></label><div className="catalog-result-count">عرض <strong>{filteredProducts.length}</strong> منتجًا</div><button className="reset-filters" type="button" onClick={() => { setSearch(""); setActiveCategory("الكل"); setPriceFilter("all"); }}><RotateCcw size={14} /> إعادة ضبط</button></div><div className="product-grid">{filteredProducts.map((product) => <article className="product-card" key={product.id}><button className={`product-cover ${product.tone}`} onClick={() => setPreview(product)} aria-label={`معاينة ${product.title}`}><span className="cover-side-wave one"></span><span className="cover-side-wave two"></span><span className="cover-label">سجل إداري</span><span className="cover-meta">التميز · ١٤٤٨ هـ</span><div className="cover-title"><span>سجل</span><strong>{product.title.replace("سجل ", "")}</strong><small>العام الدراسي ١٤٤٨ هـ</small></div><span className="cover-watermark">التميز</span><small className="cover-footer-label">ملف Word قابل للتعديل</small></button><div className="product-info"><span className="product-category">{product.category}</span><h3>{product.title}</h3><a className="detail-link" href={`/product/${product.id}`}>عرض صفحة المنتج <ChevronLeft size={13} /></a>{getBundleLink(product) && <a className="bundle-link" href={getBundleLink(product)!}>ضمن المجمع الكامل <ChevronLeft size={12} /></a>}<p>{product.description}</p><div className="product-meta"><span><FileText size={14} /> {product.pages} صفحة</span><strong>{money(product.price)}</strong></div><div className="product-card-actions"><button className="outline-button" onClick={() => setPreview(product)}>معاينة</button><button className="add-button" onClick={() => addToCart(product)}>أضف للسلة <Plus size={16} /></button></div></div></article>)}</div>{filteredProducts.length === 0 && <div className="empty-state">لا توجد نتائج مطابقة للبحث الحالي.</div>}</section>
+
+        <section className="benefits-section" id="why"><div className="benefit-intro"><span className="section-kicker">اختيارك الأذكى</span><h2>نرتب التفاصيل،<br /><em>لتتفرغ للأهم.</em></h2><p>نؤمن أن السجل الجيد لا يختصر الوقت فقط، بل يمنحك وضوحًا واحترافية في كل خطوة.</p></div><div className="benefit-list"><div><span><ShieldCheck size={22} /></span><div><strong>جودة تليق بمدرستك</strong><p>نماذج عملية بتنسيق أنيق ومحتوى واضح.</p></div></div><div><span><PackageCheck size={22} /></span><div><strong>تسليم رقمي فوري</strong><p>استلم ملفاتك Word وPDF مباشرة بعد تأكيد الدفع.</p></div></div><div><span><Truck size={22} /></span><div><strong>تحديثات مستمرة</strong><p>نطوّر السجلات بما يواكب احتياج الميدان.</p></div></div></div><div className="benefit-quote"><Sparkles size={20} /><p>“التميز ليس في إنجاز العمل فقط، بل في طريقة إنجازه.”</p><small>— فلسفة التميز</small></div></section>
+
+        <section className="newsletter"><div><span className="section-kicker">كن على اطلاع</span><h2>أفكار ونماذج جديدة<br /><em>تصلك أولًا.</em></h2></div><div className="newsletter-form"><input placeholder="أدخل بريدك الإلكتروني" type="email" /><button onClick={() => toast.success("تم تسجيل بريدك بنجاح")}>اشترك الآن <Send size={17} /></button><small>لا رسائل مزعجة. فقط كل ما يفيدك.</small></div></section>
+
+        <section className="research-section" id="research"><div className="research-copy"><span className="section-kicker">خدمة إضافية من التميز</span><h2>تحتاج بحثًا مرتبًا؟<br /><em>ابدأ محادثة.</em></h2><p>اطلب إعداد بحث أو خطة أو تقرير بطريقة منظمة عبر محادثة داخلية، مع تحديد الموضوع والمرحلة الدراسية وعدد الصفحات والموعد المطلوب.</p><button className="primary-button" onClick={() => setResearchOpen(true)}>ابدأ طلب البحث <Send size={17} /></button></div><div className="research-card"><div className="research-card-head"><span><Sparkles size={16} /> مساعد التميز</span><i></i></div><div className="research-bubble assistant">مرحبًا، كيف أساعدك في إعداد بحثك اليوم؟</div><div className="research-bubble user">أحتاج بحثًا عن أساليب التواصل الداخلي في المدرسة.</div><div className="research-bubble assistant">ممتاز. سأحتاج المرحلة الدراسية، عدد الصفحات، والمراجع المطلوبة.</div><span className="research-watermark">التميز</span></div></section>
+      </main>
+
+      <footer className="site-footer"><div className="brand footer-brand"><span className="brand-mark"><FileText size={20} /></span><span><strong>التميز</strong><small>للسجلات المدرسية</small></span></div><p>سجلات مدرسية وإدارية ترفع جودة العمل.</p><div className="footer-links"><a href="#categories">التصنيفات</a><a href="#products">المنتجات</a><a href="/analysis">منصة التحليل</a><button onClick={() => startLogin("/admin")}>دخول الإدارة</button></div><small>© 2025 التميز. جميع الحقوق محفوظة.</small></footer>
+
+      {preview && <div className="modal-backdrop" onClick={() => setPreview(null)}><div className="preview-modal" onClick={(e) => e.stopPropagation()}><button className="modal-close" onClick={() => setPreview(null)}><X size={20} /></button><div className={`preview-cover ${preview.tone}`}><span className="preview-watermark">التميز</span><FileText size={55} /><strong>{preview.title}</strong><small>معاينة محدودة — الملف الكامل بصيغة Word بعد الدفع</small></div><div className="preview-body"><span className="product-category">{preview.category}</span><h2>{preview.title}</h2><p>{preview.description}</p><div className="preview-detail"><span>عدد الصفحات <strong>{preview.pages}</strong></span><span>الصيغة <strong>Word</strong></span><span>السعر <strong>{money(preview.price)}</strong></span></div><div className="protected-note"><ShieldCheck size={17} /> المعاينة محمية بعلامة مائية ولا تتضمن الملف الكامل.</div>{protectedPreview.data?.previewPdfUrl && <iframe title="معاينة PDF جزئية بعلامة مائية" src={protectedPreview.data.previewPdfUrl} className="preview-pdf-frame" />}
+<div className="modal-preview-content" aria-live="polite">{protectedPreview.isLoading ? <div className="modal-preview-loading"><Loader2 className="spin" size={18} /> جارٍ تجهيز المقتطف المحمي...</div> : protectedPreview.data?.previewText ? <p className="modal-preview-text">{protectedPreview.data.previewText}</p> : <p className="modal-preview-empty">لا تتوفر معاينة لهذا الملف حاليًا. يمكنك الاستفسار من الإدارة قبل الشراء.</p>}</div><button className="primary-button full-button" onClick={() => { addToCart(preview); setPreview(null); setCartOpen(true); }}>أضف إلى السلة <ShoppingBag size={17} /></button></div></div></div>}
+
+      {cartOpen && <div className="modal-backdrop" onClick={() => setCartOpen(false)}><aside className="cart-drawer" onClick={(e) => e.stopPropagation()}><div className="drawer-header"><div><span className="section-kicker">مراجعة الطلب</span><h2>سلة المشتريات</h2></div><button className="modal-close" onClick={() => setCartOpen(false)}><X size={20} /></button></div>{cart.length === 0 ? <div className="cart-empty"><ShoppingBag size={42} /><h3>السلة فارغة</h3><p>أضف سجلاتك المفضلة لتبدأ.</p><button className="primary-button" onClick={() => setCartOpen(false)}>تصفح المنتجات</button></div> : <><div className="cart-items">{cart.map((item) => <div className="cart-item" key={item.id}><div className={`mini-cover ${item.tone}`}><FileText size={18} /></div><div className="cart-item-info"><strong>{item.title}</strong><small>{money(item.price)}</small><div className="quantity"><button onClick={() => updateQuantity(item.id, -1)}><Minus size={13} /></button><b>{item.quantity}</b><button onClick={() => updateQuantity(item.id, 1)}><Plus size={13} /></button></div></div><button className="delete-button" onClick={() => removeItem(item.id)} aria-label="حذف"><Trash2 size={16} /></button></div>)}</div><div className="cart-summary"><div><span>الإجمالي</span><strong>{money(subtotal)}</strong></div><small>تُرسل ملفات Word وPDF إلى جوالك وبريدك بعد تأكيد الدفع.</small><button className="primary-button full-button" onClick={() => { setCartOpen(false); setCheckoutOpen(true); }}>متابعة الدفع <ArrowLeft size={17} /></button></div></>}</aside></div>}
+
+      {checkoutOpen && <div className="modal-backdrop" onClick={() => setCheckoutOpen(false)}><div className="checkout-modal" onClick={(e) => e.stopPropagation()}><button className="modal-close" onClick={() => setCheckoutOpen(false)}><X size={20} /></button><div className="checkout-header"><span className="section-kicker">الخطوة الأخيرة</span><h2>أكمل طلبك بأمان</h2><p>بعد تأكيد دفع STC Pay، تصلك ملفات Word وPDF على جوالك وبريدك الإلكتروني.</p></div><div className="checkout-progress"><span className="done"><Check size={14} /></span><i></i><span className="current">2</span><i></i><span>3</span></div><form onSubmit={(e) => { e.preventDefault(); const formData = new FormData(e.currentTarget); orderCreate.mutate({ customerName: String(formData.get("customerName") || ""), customerPhone: String(formData.get("customerPhone") || ""), customerEmail: String(formData.get("customerEmail") || ""), totalAmount: Math.round(subtotal * 100), items: cart.map((item) => ({ productId: item.id, productTitle: item.title, unitAmount: Math.round(item.price * 100), quantity: item.quantity })) }); }}><label>الاسم الكامل<input name="customerName" required placeholder="اكتب اسمك" /></label><label>رقم الجوال<input name="customerPhone" required type="tel" placeholder="05xxxxxxxx" /></label><label>البريد الإلكتروني<input name="customerEmail" required type="email" placeholder="name@example.com" /></label><div className="payment-summary"><span>المبلغ المستحق</span><strong>{money(subtotal)}</strong></div><button className="primary-button full-button" type="submit" disabled={orderCreate.isPending}>{orderCreate.isPending ? "جارٍ حفظ الطلب…" : "الدفع عبر STC Pay"} <ShieldCheck size={17} /></button><small className="secure-text">دفع آمن عبر STC Pay · سيصلك رمز تحقق على جوالك · لا نطلب عنوانًا للتسليم</small></form></div></div>}
+
+      {researchOpen && <div className="modal-backdrop" onClick={() => setResearchOpen(false)}><div className="research-modal" onClick={(e) => e.stopPropagation()}><button className="modal-close" onClick={() => setResearchOpen(false)}><X size={20} /></button><div className="research-modal-head"><span className="admin-icon"><Sparkles size={20} /></span><div><span className="section-kicker">محادثة التميز</span><h2>اطلب إعداد بحث</h2></div></div><p>اكتب تفاصيل طلبك، وسيتم تحويله إلى خدمة إعداد بحث للمراجعة والتسعير قبل التنفيذ.</p><div className="research-prompts"><button onClick={() => toast.info("اكتب عنوان البحث والمرحلة الدراسية")}>بحث تربوي</button><button onClick={() => toast.info("اكتب عدد الصفحات والمراجع المطلوبة")}>خطة أو تقرير</button><button onClick={() => toast.info("اكتب الموضوع والموعد المطلوب")}>بحث مخصص</button></div><div className="research-live-chat">{researchMessages.length === 0 ? <div className="research-live-empty">ابدأ بكتابة موضوع البحث، وسيساعدك المساعد في ترتيب الفكرة والمتطلبات.</div> : researchMessages.map((message, index) => <div key={index} className={`research-live-message ${message.role}`}>{message.content}</div>)}{researchChat.isPending && <div className="research-live-message assistant">جاري ترتيب الأفكار…</div>}</div><div className="research-composer"><textarea value={researchDraft} onChange={(e) => setResearchDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendResearchMessage(); } }} placeholder="اكتب موضوع البحث والتفاصيل المطلوبة..."></textarea><button type="button" onClick={sendResearchMessage} disabled={!researchDraft.trim() || researchChat.isPending}><Send size={16} /></button></div><div className="research-fields"><label>المرحلة الدراسية<select defaultValue=""><option value="" disabled>اختر المرحلة</option><option>ابتدائي</option><option>متوسط</option><option>ثانوي</option><option>تعليم عام</option></select></label><label>عدد الصفحات<select defaultValue=""><option value="" disabled>اختر العدد</option><option>5 صفحات</option><option>10 صفحات</option><option>15 صفحة</option><option>20 صفحة فأكثر</option></select></label></div><label className="research-email">المراجع المطلوبة<input placeholder="مثال: مراجع عربية، دراسات حديثة، مصادر رسمية" /></label><label className="research-email">بريد التواصل<input type="email" required placeholder="name@example.com" /></label><button className="primary-button full-button" onClick={() => { setResearchSent(true); toast.success("تم استلام طلب البحث مبدئيًا"); }}>{researchSent ? "تم استلام الطلب" : "إرسال طلب البحث"} <Send size={17} /></button><small className="secure-text">سيتم التواصل لتأكيد النطاق والسعر قبل بدء الإعداد.</small></div></div>}
+
+      {adminOpen && <div className="modal-backdrop" onClick={() => setAdminOpen(false)}><div className="admin-modal" onClick={(e) => e.stopPropagation()}><button className="modal-close" onClick={() => setAdminOpen(false)}><X size={20} /></button><div className="admin-top"><span className="admin-icon"><LayoutDashboard size={22} /></span><div><span className="section-kicker">مساحة المسؤول</span><h2>لوحة تحكم التميز</h2></div></div><p>هذه الواجهة مخصصة لإدارة المنتجات والطلبات الواردة. سجّل الدخول للوصول إلى لوحة الإدارة الكاملة.</p><div className="admin-cards"><div><strong>{products.length}</strong><span>منتجات نشطة</span></div><div><strong>0</strong><span>طلبات جديدة</span></div><div><strong>4</strong><span>تصنيفات</span></div></div><button className="primary-button full-button" onClick={() => startLogin("/admin")}>تسجيل الدخول للإدارة</button></div></div>}
+    </div>
+  );
+}

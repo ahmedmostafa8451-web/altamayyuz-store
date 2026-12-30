@@ -1,0 +1,1 @@
+ALTER TABLE `productFiles` ADD `status` enum('draft','uploaded','ready') DEFAULT 'uploaded' NOT NULL;
