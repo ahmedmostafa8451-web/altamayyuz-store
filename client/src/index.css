@@ -403,3 +403,9 @@ a { color: inherit; text-decoration: none; }
 .saved-reports{display:grid;gap:8px;list-style:none;padding:0}
 .saved-reports li{display:flex;justify-content:space-between;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
 @media print{.report-preview{border:0}.report-menu,.saved-reports{display:none!important}}
+
+/* أغلفة السجلات بلا شكل دائري: يبقى التصميم الكحلي/الذهبي واسم السجل فقط */
+.product-cover:before,.product-cover:after,.preview-cover:before,.preview-cover:after{content:none!important;display:none!important}
+.cover-side-wave{display:none!important}
+.product-cover .cover-title{position:relative;z-index:2}
+.supervisor-photo{image-rendering:auto}
