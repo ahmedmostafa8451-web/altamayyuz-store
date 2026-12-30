@@ -10,6 +10,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import * as mammoth from "mammoth";
 import { createStcPayPayment, paymentConfigured } from "./commerce";
+import { convertWordToPdf, pdfNameFor } from "./convertWord";
 
 export const appRouter = router({
     // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
@@ -98,6 +99,11 @@ export const appRouter = router({
             derivedPreview = "";
           }
         }
+        // One upload only: a Word file is converted to PDF automatically on
+        // the server, so the preview shows the document in its own layout
+        // and the buyer receives Word + PDF without a second upload.
+        let convertedPdf: Buffer | null = null;
+        if (kind === "word") convertedPdf = await convertWordToPdf(input.fileName, data);
         const stored = await storagePut(`product-files/${input.productId}/${input.fileName}`, data, input.mimeType);
         const file = await upsertProductFile({
           productId: input.productId,
@@ -106,10 +112,25 @@ export const appRouter = router({
           fileKey: stored.key,
           mimeType: input.mimeType,
           fileSize: data.length,
-          status: derivedPreview ? "ready" : "uploaded",
+          status: "ready",
           previewText: derivedPreview || `معاينة محمية لملف ${input.fileName.replace(/\\.docx?$/i, "")}.`,
         });
-        return { id: file?.id, productId: input.productId, fileName: input.fileName, fileSize: data.length, uploadedBy: ctx.user.id };
+        let pdfFileName: string | undefined;
+        if (convertedPdf) {
+          pdfFileName = pdfNameFor(input.fileName);
+          const storedPdf = await storagePut(`product-files/${input.productId}/${pdfFileName}`, convertedPdf, "application/pdf");
+          await upsertProductFile({
+            productId: input.productId,
+            kind: "pdf",
+            fileName: pdfFileName,
+            fileKey: storedPdf.key,
+            mimeType: "application/pdf",
+            fileSize: convertedPdf.length,
+            status: "ready",
+            previewText: derivedPreview || `معاينة محمية لملف ${input.fileName.replace(/\.docx?$/i, "")}.`,
+          });
+        }
+        return { id: file?.id, productId: input.productId, fileName: input.fileName, fileSize: data.length, convertedToPdf: Boolean(convertedPdf), pdfFileName, uploadedBy: ctx.user.id };
       }),
     list: adminProcedure.query(() => listProductFiles()),
     preview: publicProcedure

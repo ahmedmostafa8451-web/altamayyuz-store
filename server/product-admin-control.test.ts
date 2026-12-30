@@ -31,7 +31,7 @@ describe("admin full product control", () => {
     const hook = readFileSync(new URL("../client/src/lib/useCatalogProducts.ts", import.meta.url), "utf8");
     const routers = readFileSync(new URL("./routers.ts", import.meta.url), "utf8");
     const detail = readFileSync(new URL("../client/src/pages/ProductDetail.tsx", import.meta.url), "utf8");
-    for (const label of ["اسم المنتج", "سعر البيع", "السعر قبل الخصم", "وصف المنتج", "فئة المنتج", "إظهار المنتج للزوار", "حفظ كل بيانات المنتج", "رفع وربط الملف"]) {
+    for (const label of ["اسم المنتج", "سعر البيع", "السعر قبل الخصم", "وصف المنتج", "فئة المنتج", "إظهار المنتج للزوار", "حفظ كل بيانات المنتج", "رفع Word وتحويله تلقائيًا"]) {
       expect(admin).toContain(label);
     }
     expect(admin).toContain("includeHidden: true");

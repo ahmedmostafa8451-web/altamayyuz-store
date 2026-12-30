@@ -6,8 +6,12 @@ const mocks = vi.hoisted(() => ({
   getProductFile: vi.fn(async () => ({ productId: 1, fileName: "sample.docx", fileKey: "private/sample.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", fileSize: 1024, status: "ready", previewText: "مقتطف محمي", createdAt: new Date(), updatedAt: new Date() })),
 }));
 
-vi.mock("./storage", () => ({ storagePut: mocks.storagePut }));
-vi.mock("./db", () => ({ createOrder: vi.fn(), getOrderItems: vi.fn(), listOrders: vi.fn(), getProductFile: mocks.getProductFile, listProductFiles: vi.fn(async () => []), upsertProductFile: mocks.upsertProductFile }));
+vi.mock("./storage", () => ({ storagePut: mocks.storagePut, storageGetSignedUrl: vi.fn(async () => "https://signed.example/file") }));
+vi.mock("./convertWord", () => ({
+  convertWordToPdf: vi.fn(async () => Buffer.from("%PDF-1.7 converted")),
+  pdfNameFor: (name: string) => name.replace(/\.docx?$/i, ".pdf"),
+}));
+vi.mock("./db", () => ({ createOrder: vi.fn(), getOrderItems: vi.fn(), listOrders: vi.fn(), getProductFile: mocks.getProductFile, listProductFiles: vi.fn(async () => []), upsertProductFile: mocks.upsertProductFile, listCustomerPurchases: vi.fn(async () => []), getCustomerDownload: vi.fn(async () => undefined), listProductTitles: vi.fn(async () => []), renameProduct: vi.fn(), listProductOverrides: vi.fn(async () => []), updateProductOverride: vi.fn() }));
 
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
@@ -36,8 +40,8 @@ describe("product file router procedures", () => {
 
     const adminCaller = appRouter.createCaller(context("admin"));
     const result = await adminCaller.files.upload({ ...baseInput, previewText: "مقتطف المعاينة" });
-    expect(result).toMatchObject({ productId: 1, fileName: "sample.docx" });
-    expect(mocks.storagePut).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({ productId: 1, fileName: "sample.docx", convertedToPdf: true, pdfFileName: "sample.pdf" });
+    expect(mocks.storagePut).toHaveBeenCalledTimes(2);
     expect(mocks.upsertProductFile).toHaveBeenCalledWith(expect.objectContaining({ status: "ready" }));
   });
 
