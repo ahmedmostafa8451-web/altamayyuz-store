@@ -48,12 +48,12 @@ export function matchesSearch(haystack: string, query: string): boolean {
   return terms.some((t) => text.includes(t));
 }
 
-type MetaInput = { title: string; category: string; description: string; pages: number; bundleId?: number };
+type MetaInput = { title: string; category: string; description: string; pages: number; bundleId?: number; recordsCount?: number; powerpoint?: boolean; stage?: string; year?: string };
 
 export function productRole(p: MetaInput): Role {
   const t = `${p.title} ${p.category}`;
-  if (/رائد النشاط|الأنشطة|النشاط/.test(t)) return "رائد نشاط";
-  if (/التوجيه|الإرشاد|الموجه/.test(t)) return "موجه طلابي";
+  if (/رائد النشاط|الأنشطة|النشاط|الإذاعة|مسابقات|الأيام والمناسبات/.test(t)) return "رائد نشاط";
+  if (/التوجيه|الإرشاد|الموجه|الوعي الفكري|حقوق المتعلمين|قيمنا|السلوك المتميز|الدعم التعليمي/.test(t)) return "موجه طلابي";
   if (/وكيل|الشؤون التعليمية|شؤون الطلاب|الشؤون المدرسية/.test(t)) return "وكيل مدرسة";
   if (/الخطة الفصلية|توزيع المادة|التجارب العملية|زيارات الفصول/.test(t)) return "معلم";
   return "مدير مدرسة";
@@ -77,7 +77,11 @@ export function productTypeBadge(p: MetaInput): string {
 }
 
 export function productBenefit(p: MetaInput): string {
-  return `Word للتعديل + PDF للطباعة · ${p.pages} صفحة · معاينة 3 صفحات قبل الشراء`;
+  const parts = ["Word للتعديل + PDF للطباعة"];
+  if (p.powerpoint) parts.push("بوربوينت مصاحب");
+  if (p.recordsCount) parts.push(`${p.recordsCount} سجلًا/مؤشرًا`);
+  parts.push(`${p.pages} صفحة`, p.stage ?? "كل المراحل", p.year ?? "1448هـ", "معاينة 3 صفحات قبل الشراء");
+  return parts.join(" · ");
 }
 
 export function activeDiscount(price: number, compareAtPrice?: number, discountEndsAt?: string, now = new Date()) {
