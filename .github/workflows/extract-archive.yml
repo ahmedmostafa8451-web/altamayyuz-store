@@ -1,0 +1,41 @@
+name: Extract uploaded archive
+
+on:
+  push:
+    paths:
+      - ".github/workflows/extract-archive.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract archive into repository root
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/extracted
+          mkdir -p /tmp/extracted
+          unzip -q altamayyuz-store-github-ready.zip -d /tmp/extracted
+          SRC=/tmp/extracted
+          if [ ! -f "$SRC/package.json" ]; then
+            NESTED=$(find /tmp/extracted -maxdepth 3 -name package.json -print -quit)
+            if [ -n "$NESTED" ]; then
+              SRC=$(dirname "$NESTED")
+            fi
+          fi
+          rsync -a --delete --exclude='/.git/' --exclude='/altamayyuz-store-github-ready.zip' --exclude='/.github/' "$SRC"/ ./
+          rm -f altamayyuz-store-github-ready.zip .github/workflows/extract-archive.yml
+          rmdir .github/workflows .github 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Update altamayyuz-store from uploaded archive"
+            git push
+          fi
