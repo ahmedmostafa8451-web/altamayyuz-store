@@ -36,6 +36,18 @@ describe("view-only PDF preview", () => {
     expect(detail.indexOf('id="protected-preview"')).toBeLessThan(detail.indexOf('className="detail-sections"'));
   });
 
+  it("loads every preview page eagerly so pages after the cover are not blank", () => {
+    const component = readFileSync(new URL("../client/src/components/PdfPreview.tsx", import.meta.url), "utf8");
+    const routers = readFileSync(new URL("./routers.ts", import.meta.url), "utf8");
+    // Regression: lazy images inside hidden figures never intersect the
+    // viewport, so only the cover loaded and pages 2-3 stayed blank.
+    expect(component).toContain('loading="eager"');
+    expect(component).not.toContain('loading={index === 0 ? "eager" : "lazy"}');
+    expect(component).not.toContain("hidden={!loaded[index]}");
+    // Re-uploads must bust the browser cache of the page images.
+    expect(routers).toContain(".png?v=${version}");
+  });
+
   it("rasterizes only the first 3 pages to PNG images", async () => {
     const doc = await PDFDocument.create();
     for (let i = 0; i < 6; i++) doc.addPage([595, 842]);

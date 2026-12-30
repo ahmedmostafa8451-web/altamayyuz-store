@@ -139,7 +139,10 @@ export const appRouter = router({
         const [word, pdf] = await Promise.all([getProductFile(input.productId, "word"), getProductFile(input.productId, "pdf")]);
         const file = word ?? pdf;
         if (!file) return null;
-        return { ...toProtectedPreview(file), hasPdfPreview: Boolean(pdf), previewPageUrls: pdf ? [1, 2, 3].map((page) => `/api/preview/${input.productId}/page/${page}.png`) : [] };
+        // Version the page URLs by the stored PDF so re-uploading a file
+        // never serves stale cached preview pages in the buyer's browser.
+        const version = pdf ? encodeURIComponent(`${pdf.fileSize ?? ""}-${pdf.updatedAt ?? ""}`) : "";
+        return { ...toProtectedPreview(file), hasPdfPreview: Boolean(pdf), previewPageUrls: pdf ? [1, 2, 3].map((page) => `/api/preview/${input.productId}/page/${page}.png?v=${version}`) : [] };
       }),
     download: protectedProcedure
       .input(z.object({ orderId: z.number().int().positive(), productId: z.number().int().positive(), kind: z.enum(["word", "pdf"]).default("word") }))

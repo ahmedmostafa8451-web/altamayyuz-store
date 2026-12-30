@@ -24,12 +24,15 @@ export default function PdfPreview({ urls }: { urls: string[] }) {
       )}
       <div className="pdf-preview-pages" aria-live="polite">
         {visible.map(({ url, index }) => (
-          <figure className="pdf-preview-page" key={url} hidden={!loaded[index]}>
+          <figure className="pdf-preview-page" key={url}>
             <img
               src={url}
               alt={`صفحة معاينة ${index + 1} من ${visible.length}`}
               draggable={false}
-              loading={index === 0 ? "eager" : "lazy"}
+              // Never lazy: pages 2-3 sit below the fold (and inside scroll
+              // containers/modals), and lazy images in hidden/off-screen
+              // figures may never load, leaving blank pages after the cover.
+              loading="eager"
               onLoad={() => setLoaded((prev) => ({ ...prev, [index]: true }))}
               onError={() => setFailed((prev) => ({ ...prev, [index]: true }))}
             />
