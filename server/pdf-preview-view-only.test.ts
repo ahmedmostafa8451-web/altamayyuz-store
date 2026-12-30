@@ -23,6 +23,19 @@ describe("view-only PDF preview", () => {
     expect(detail).not.toContain("<iframe title=\"معاينة PDF");
   });
 
+  it("opens quick view as a full-window document and keeps preview inside the product page", () => {
+    const home = readFileSync(new URL("../client/src/pages/Home.tsx", import.meta.url), "utf8");
+    const detail = readFileSync(new URL("../client/src/pages/ProductDetail.tsx", import.meta.url), "utf8");
+    const css = readFileSync(new URL("../client/src/index.css", import.meta.url), "utf8");
+    expect(home).toContain("preview-modal-fullscreen");
+    expect(home).toContain("quick-preview-document");
+    expect(home).toContain("#protected-preview");
+    expect(css).toContain("width:calc(100vw - 24px)");
+    expect(css).toContain("height:calc(100dvh - 24px)");
+    expect(detail).toContain("detail-inline-preview");
+    expect(detail.indexOf('id="protected-preview"')).toBeLessThan(detail.indexOf('className="detail-sections"'));
+  });
+
   it("rasterizes only the first 3 pages to PNG images", async () => {
     const doc = await PDFDocument.create();
     for (let i = 0; i < 6; i++) doc.addPage([595, 842]);

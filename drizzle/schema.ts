@@ -1,4 +1,4 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
+import { boolean, int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -80,3 +80,21 @@ export const productTitleOverrides = mysqlTable("productTitleOverrides", {
 
 export type ProductTitleOverride = typeof productTitleOverrides.$inferSelect;
 export type InsertProductTitleOverride = typeof productTitleOverrides.$inferInsert;
+
+/** Full admin control over a catalog product; null fields keep catalog defaults. */
+export const productOverrides = mysqlTable("productOverrides", {
+  id: int("id").autoincrement().primaryKey(),
+  productId: int("productId").notNull().unique(),
+  title: varchar("title", { length: 255 }),
+  priceHalalas: int("priceHalalas"),
+  compareAtHalalas: int("compareAtHalalas"),
+  description: text("description"),
+  category: varchar("category", { length: 120 }),
+  visible: boolean("visible"),
+  discountEndsAt: varchar("discountEndsAt", { length: 10 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ProductOverride = typeof productOverrides.$inferSelect;
+export type InsertProductOverride = typeof productOverrides.$inferInsert;

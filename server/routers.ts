@@ -2,7 +2,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { createOrder, getOrderItems, listOrders, listCustomerPurchases, getCustomerDownload, getProductFile, listProductFiles, upsertProductFile, listProductTitles, renameProduct } from "./db";
+import { createOrder, getOrderItems, listOrders, listCustomerPurchases, getCustomerDownload, getProductFile, listProductFiles, upsertProductFile, listProductTitles, renameProduct, listProductOverrides, updateProductOverride } from "./db";
 import { storageGetSignedUrl, storagePut } from "./storage";
 import { toProtectedPreview, validateWordUpload } from "./productFilesValidation";
 import { invokeLLM } from "./_core/llm";
@@ -51,6 +51,23 @@ export const appRouter = router({
   }),
 
   products: router({
+    overrides: publicProcedure.query(() => listProductOverrides()),
+    update: adminProcedure
+      .input(z.object({
+        productId: z.number().int().positive(),
+        title: z.string().trim().min(2).max(255).optional(),
+        price: z.number().positive().max(100000).optional(),
+        compareAtPrice: z.number().positive().max(100000).nullable().optional(),
+        description: z.string().trim().min(2).max(2000).optional(),
+        category: z.string().trim().min(2).max(120).optional(),
+        visible: z.boolean().optional(),
+        discountEndsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+      }))
+      .mutation(({ input }) => {
+        if (input.price !== undefined && input.compareAtPrice != null && input.compareAtPrice <= input.price) throw new Error("السعر قبل الخصم يجب أن يكون أكبر من سعر البيع");
+        const { productId, ...patch } = input;
+        return updateProductOverride(productId, patch);
+      }),
     titles: publicProcedure.query(() => listProductTitles()),
     rename: adminProcedure
       .input(z.object({ productId: z.number().int().positive(), title: z.string().trim().min(2).max(255) }))

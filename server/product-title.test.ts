@@ -9,8 +9,8 @@ describe("product title editing", () => {
     const routers = readFileSync(new URL("./routers.ts", import.meta.url), "utf8");
     expect(home).toContain('id: 1, title: "ملخص مقابلات الإدارة المدرسية من فريق التقويم الخارجي"');
     expect(home).not.toContain('title: "سجل الاعتماد المدرسي المتكامل"');
-    expect(admin).toContain("حفظ اسم المنتج");
-    expect(admin).toContain("trpc.products.rename.useMutation");
+    expect(admin).toContain("حفظ كل بيانات المنتج");
+    expect(admin).toContain("trpc.products.update.useMutation");
     expect(home).toContain("useCatalogProducts(products)");
     expect(detail).toContain("useCatalogProducts(products)");
     expect(routers).toContain("rename: adminProcedure");

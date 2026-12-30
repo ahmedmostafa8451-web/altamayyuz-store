@@ -13,14 +13,16 @@ const VIEWS = ["الغلاف", "صفحات داخلية", "المحتويات", 
 export default function ProductDetail() {
   const [, params] = useRoute("/product/:id");
   const catalogProducts = useCatalogProducts(products);
-  const product = catalogProducts.find((item) => item.id === Number(params?.id)) ?? products[0];
+  const foundProduct = catalogProducts.find((item) => item.id === Number(params?.id));
+  const product = foundProduct ?? products[0];
   const bundle = product.bundleId ? catalogProducts.find((item) => item.id === product.bundleId) : undefined;
   const bundleItems = product.bundleId ? catalogProducts.filter((item) => item.bundleId === product.bundleId && item.id !== product.bundleId) : [];
   const related = catalogProducts.filter((item) => item.id !== product.id && productTask(item) === productTask(product)).slice(0, 4);
-  const preview = trpc.files.preview.useQuery({ productId: product.id });
+  const preview = trpc.files.preview.useQuery({ productId: product.id }, { enabled: Boolean(foundProduct) });
   const [view, setView] = useState<(typeof VIEWS)[number]>("الغلاف");
   const [fav, setFav] = useState(() => { try { return (JSON.parse(localStorage.getItem("altamayyuz-favorites") || "[]") as number[]).includes(product.id); } catch { return false; } });
   const discount = activeDiscount(product.price, product.compareAtPrice, product.discountEndsAt);
+  if (!foundProduct) return <div dir="rtl" className="detail-page"><main className="detail-content"><section className="detail-copy"><h1>هذا المنتج غير متاح حاليًا</h1><p>أخفاه مدير المتجر أو لم يعد معروضًا للبيع.</p><Link href="/" className="primary-button">العودة للمتجر</Link></section></main></div>;
 
   const toggleFav = () => {
     try {
@@ -45,14 +47,14 @@ export default function ProductDetail() {
     <nav className="breadcrumb"><Link href="/">الرئيسية</Link> / <Link href="/#products">{product.category}</Link> / <span>{product.title}</span></nav>
     <main className="detail-content">
       <section className="detail-gallery">
-        <div className={`detail-cover square ${product.tone}`}>
+        {view === "صفحات داخلية" && preview.data?.previewPageUrls?.length ? <div className="detail-inline-preview" aria-label="معاينة صفحات المنتج داخل صفحته"><PdfPreview urls={preview.data.previewPageUrls} /></div> : <div className={`detail-cover square ${product.tone}`}>
           <span className="cover-label">{productTypeBadge(product)}</span>
           {view === "الغلاف" && <><FileText size={64} /><strong>{product.title}</strong><small>{productTask(product)} · {productRole(product)}</small></>}
-          {view === "صفحات داخلية" && <><Eye size={52} /><strong>معاينة أول 3 صفحات</strong><small>PDF بعلامة مائية — انظر قسم المعاينة أسفل الصفحة</small></>}
+          {view === "صفحات داخلية" && <><Eye size={52} /><strong>معاينة أول 3 صفحات</strong><small>PDF بعلامة مائية — المعاينة داخل صفحة المنتج</small></>}
           {view === "المحتويات" && <><Layers3 size={52} /><strong>{product.pages} صفحة</strong><small>Word قابل للتعديل + PDF للطباعة</small></>}
           {view === "طريقة الاستلام" && <><ShoppingBag size={52} /><strong>تسليم فوري</strong><small>بعد تأكيد STC Pay على الجوال والبريد</small></>}
           <b>التميز</b>
-        </div>
+        </div>}
         <div className="gallery-thumbs">{VIEWS.map((v) => <button key={v} className={view === v ? "selected" : ""} onClick={() => setView(v)}>{v}</button>)}</div>
       </section>
       <section className="detail-copy buy-column">
@@ -74,16 +76,16 @@ export default function ProductDetail() {
       </section>
     </main>
 
+    <section id="protected-preview" className="protected-preview"><div className="preview-heading"><div><span className="section-kicker">قبل الشراء</span><h2>معاينة أول 3 صفحات PDF بعلامة مائية</h2></div><span><ShieldCheck size={15} /> النسخة الكاملة محمية</span></div>
+      {preview.data?.previewPageUrls?.length ? <PdfPreview urls={preview.data.previewPageUrls} /> : null}
+      <div className="preview-sheet"><div className="preview-watermark">التميز · معاينة فقط · التميز</div>{preview.isLoading ? <div className="preview-loading" role="status"><Loader2 className="spin" size={18} /> جارٍ تجهيز المعاينة المحمية...</div> : preview.data?.previewText ? <p className="preview-text">{preview.data.previewText}</p> : <><FileText size={38} /><p className="preview-text">تتوفر المعاينة الجزئية بعد رفع ملف المنتج من لوحة الإدارة.</p></>}<small className="preview-protection-note">لا يتوفر زر تحميل، ولا يُكشف رابط الملف الكامل قبل إتمام الشراء.</small></div>
+    </section>
+
     <section className="detail-sections">
       <article><h2>كيف يعمل؟</h2><ol><li>عاين أول 3 صفحات PDF بعلامة مائية.</li><li>أضف المنتج إلى السلة وادفع عبر STC Pay برقم جوالك.</li><li>استلم Word وPDF فورًا على الجوال والبريد.</li><li>عدّل Word بهوية مدرستك واطبع PDF.</li></ol></article>
       <article><h2>ماذا ستحصل عليه؟</h2><ul><li><Check size={15} /> ملف Word قابل للتعديل ({product.pages} صفحة).</li><li><Check size={15} /> نسخة PDF جاهزة للطباعة.</li><li><Check size={15} /> روابط تنزيل في رسالة التأكيد وفي حسابك.</li></ul></article>
       <article><h2>مميزات إضافية</h2><ul><li><Check size={15} /> تنسيق عربي واضح للتوثيق والمتابعة.</li><li><Check size={15} /> مناسب لدور: {productRole(product)}.</li><li><Check size={15} /> منصات تحليل مدمجة في الموقع.</li></ul></article>
       <article><h2>حدود الاستخدام</h2><p>المعاينة جزئية ومحمية بعلامة مائية، والملف الكامل يصلك بعد تأكيد الدفع. الاستخدام لمدرستك، ولا تُعاد إعادة بيع الملفات أو توزيعها.</p></article>
-    </section>
-
-    <section id="protected-preview" className="protected-preview"><div className="preview-heading"><div><span className="section-kicker">قبل الشراء</span><h2>معاينة أول 3 صفحات PDF بعلامة مائية</h2></div><span><ShieldCheck size={15} /> النسخة الكاملة محمية</span></div>
-      {preview.data?.previewPageUrls?.length ? <PdfPreview urls={preview.data.previewPageUrls} /> : null}
-      <div className="preview-sheet"><div className="preview-watermark">التميز · معاينة فقط · التميز</div>{preview.isLoading ? <div className="preview-loading" role="status"><Loader2 className="spin" size={18} /> جارٍ تجهيز المعاينة المحمية...</div> : preview.data?.previewText ? <p className="preview-text">{preview.data.previewText}</p> : <><FileText size={38} /><p className="preview-text">تتوفر المعاينة الجزئية بعد رفع ملف المنتج من لوحة الإدارة.</p></>}<small className="preview-protection-note">لا يتوفر زر تحميل، ولا يُكشف رابط الملف الكامل قبل إتمام الشراء.</small></div>
     </section>
 
     {bundleItems.length > 0 && <section className="detail-bottom"><h2>السجلات التابعة لهذا المجمع</h2><div className="detail-related-grid">{bundleItems.map((item) => <Link key={item.id} href={`/product/${item.id}`} className="detail-related-item"><span><FileText size={16} /></span><p>{item.title}</p><small>{item.price.toFixed(2)} ر.س</small></Link>)}</div></section>}

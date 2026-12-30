@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, orders, orderItems, InsertOrder, InsertOrderItem, productFiles, InsertProductFile, productTitleOverrides } from "../drizzle/schema";
+import { InsertUser, users, orders, orderItems, InsertOrder, InsertOrderItem, productFiles, InsertProductFile, productTitleOverrides, productOverrides } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -230,23 +230,83 @@ export async function getCustomerDownload(customerEmail: string, orderId: number
   return rows[0];
 }
 
-export async function listProductTitles() {
+export type ProductOverridePatch = {
+  title?: string;
+  price?: number;
+  compareAtPrice?: number | null;
+  description?: string;
+  category?: string;
+  visible?: boolean;
+  discountEndsAt?: string | null;
+};
+type LocalProductOverride = { productId: number; title: string | null; priceHalalas: number | null; compareAtHalalas: number | null; description: string | null; category: string | null; visible: boolean | null; discountEndsAt: string | null; updatedAt: string };
+const localOverridePath = () => path.resolve(process.env.DATA_DIR || "data", "product-overrides.json");
+async function readLocalOverrides(): Promise<LocalProductOverride[]> { try { return JSON.parse(await readFile(localOverridePath(), "utf8")); } catch { return []; } }
+async function writeLocalOverrides(rows: LocalProductOverride[]) { await mkdir(path.dirname(localOverridePath()), { recursive: true }); await writeFile(localOverridePath(), JSON.stringify(rows, null, 2)); }
+const normalizeOverride = (row: any) => ({
+  productId: row.productId,
+  title: row.title ?? null,
+  price: row.priceHalalas == null ? null : row.priceHalalas / 100,
+  compareAtPrice: row.compareAtHalalas == null ? null : row.compareAtHalalas / 100,
+  description: row.description ?? null,
+  category: row.category ?? null,
+  visible: row.visible == null ? null : Boolean(row.visible),
+  discountEndsAt: row.discountEndsAt ?? null,
+});
+
+export async function listProductOverrides() {
   const db = await getDb();
-  if (!db) return readLocalTitles();
-  return db.select({ productId: productTitleOverrides.productId, title: productTitleOverrides.title }).from(productTitleOverrides);
+  if (!db) {
+    const rows = await readLocalOverrides();
+    // Merge legacy title-only overrides so earlier renames keep applying.
+    for (const legacy of await readLocalTitles()) {
+      const existing = rows.find((row) => row.productId === legacy.productId);
+      if (!existing) rows.push({ productId: legacy.productId, title: legacy.title, priceHalalas: null, compareAtHalalas: null, description: null, category: null, visible: null, discountEndsAt: null, updatedAt: legacy.updatedAt });
+      else if (!existing.title) existing.title = legacy.title;
+    }
+    return rows.map(normalizeOverride);
+  }
+  const rows = await db.select().from(productOverrides);
+  const legacy = await db.select({ productId: productTitleOverrides.productId, title: productTitleOverrides.title }).from(productTitleOverrides);
+  const merged = rows.map((row: any) => ({ ...row }));
+  for (const item of legacy) {
+    const existing = merged.find((row: any) => row.productId === item.productId);
+    if (!existing) merged.push({ productId: item.productId, title: item.title, priceHalalas: null, compareAtHalalas: null, description: null, category: null, visible: null, discountEndsAt: null });
+    else if (!existing.title) existing.title = item.title;
+  }
+  return merged.map(normalizeOverride);
+}
+
+export async function updateProductOverride(productId: number, patch: ProductOverridePatch) {
+  const values: Record<string, unknown> = { productId };
+  if (patch.title !== undefined) values.title = patch.title.trim();
+  if (patch.price !== undefined) values.priceHalalas = Math.round(patch.price * 100);
+  if (patch.compareAtPrice !== undefined) values.compareAtHalalas = patch.compareAtPrice === null ? null : Math.round(patch.compareAtPrice * 100);
+  if (patch.description !== undefined) values.description = patch.description.trim();
+  if (patch.category !== undefined) values.category = patch.category.trim();
+  if (patch.visible !== undefined) values.visible = patch.visible;
+  if (patch.discountEndsAt !== undefined) values.discountEndsAt = patch.discountEndsAt;
+  const db = await getDb();
+  if (!db) {
+    const rows = await readLocalOverrides();
+    const existing = rows.findIndex((row) => row.productId === productId);
+    const base: LocalProductOverride = existing >= 0 ? rows[existing] : { productId, title: null, priceHalalas: null, compareAtHalalas: null, description: null, category: null, visible: null, discountEndsAt: null, updatedAt: new Date().toISOString() };
+    const row = { ...base, ...values, updatedAt: new Date().toISOString() } as LocalProductOverride;
+    if (existing >= 0) rows[existing] = row; else rows.push(row);
+    await writeLocalOverrides(rows);
+    return normalizeOverride(row);
+  }
+  const { productId: _ignored, ...updateSet } = values;
+  await db.insert(productOverrides).values(values as any).onDuplicateKeyUpdate({ set: { ...updateSet, updatedAt: new Date() } as any });
+  const rows = await db.select().from(productOverrides).where(eq(productOverrides.productId, productId)).limit(1);
+  return normalizeOverride(rows[0]);
+}
+
+export async function listProductTitles() {
+  return (await listProductOverrides()).filter((row) => row.title).map((row) => ({ productId: row.productId, title: row.title as string }));
 }
 
 export async function renameProduct(productId: number, title: string) {
-  const cleanTitle = title.trim();
-  const db = await getDb();
-  if (!db) {
-    const rows = await readLocalTitles();
-    const existing = rows.findIndex((row) => row.productId === productId);
-    const row = { productId, title: cleanTitle, updatedAt: new Date().toISOString() };
-    if (existing >= 0) rows[existing] = row; else rows.push(row);
-    await writeLocalTitles(rows);
-    return row;
-  }
-  await db.insert(productTitleOverrides).values({ productId, title: cleanTitle }).onDuplicateKeyUpdate({ set: { title: cleanTitle, updatedAt: new Date() } });
-  return { productId, title: cleanTitle };
+  const row = await updateProductOverride(productId, { title });
+  return { productId, title: row.title as string };
 }
