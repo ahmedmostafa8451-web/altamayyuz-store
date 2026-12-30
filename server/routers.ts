@@ -2,8 +2,8 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { createOrder, getOrderItems, listOrders, listCustomerPurchases, getCustomerDownload, getProductFile, listProductFiles, upsertProductFile, listProductTitles, renameProduct, listProductOverrides, updateProductOverride } from "./db";
-import { storageGetSignedUrl, storagePut } from "./storage";
+import { createOrder, getOrderItems, listOrders, listCustomerPurchases, getCustomerDownload, getProductFile, listProductFiles, upsertProductFile, listProductTitles, renameProduct, listProductOverrides, updateProductOverride, deleteProductFiles } from "./db";
+import { storageDelete, storageGetSignedUrl, storagePut } from "./storage";
 import { toProtectedPreview, validateWordUpload } from "./productFilesValidation";
 import { invokeLLM } from "./_core/llm";
 import { z } from "zod";
@@ -83,6 +83,7 @@ export const appRouter = router({
         mimeType: z.enum(["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword", "application/pdf"]),
         base64: z.string().min(100).max(11_500_000),
         previewText: z.string().max(4000).optional(),
+        replace: z.boolean().optional(),
       }))
       .mutation(async ({ input, ctx }) => {
         const raw = input.base64.replace(/^data:[^;]+;base64,/, "");
@@ -104,6 +105,7 @@ export const appRouter = router({
         // and the buyer receives Word + PDF without a second upload.
         let convertedPdf: Buffer | null = null;
         if (kind === "word") convertedPdf = await convertWordToPdf(input.fileName, data);
+        const existingFiles = input.replace ? await listProductFiles().then((rows) => rows.filter((row: any) => row.productId === input.productId)) : [];
         const stored = await storagePut(`product-files/${input.productId}/${input.fileName}`, data, input.mimeType);
         const file = await upsertProductFile({
           productId: input.productId,
@@ -130,9 +132,23 @@ export const appRouter = router({
             previewText: derivedPreview || `معاينة محمية لملف ${input.fileName.replace(/\.docx?$/i, "")}.`,
           });
         }
+        if (input.replace) {
+          const keepKinds = new Set([kind, ...(convertedPdf ? ["pdf" as const] : [])]);
+          for (const old of existingFiles) {
+            if (!keepKinds.has(old.kind)) await deleteProductFiles(input.productId, old.kind);
+            if (old.fileKey && old.fileKey !== stored.key) await storageDelete(old.fileKey).catch(() => undefined);
+          }
+        }
         return { id: file?.id, productId: input.productId, fileName: input.fileName, fileSize: data.length, convertedToPdf: Boolean(convertedPdf), pdfFileName, uploadedBy: ctx.user.id };
       }),
     list: adminProcedure.query(() => listProductFiles()),
+    delete: adminProcedure
+      .input(z.object({ productId: z.number().int().positive(), kind: z.enum(["word", "pdf"]).optional() }))
+      .mutation(async ({ input }) => {
+        const deleted = await deleteProductFiles(input.productId, input.kind);
+        await Promise.all(deleted.map((row: any) => row.fileKey ? storageDelete(row.fileKey).catch(() => undefined) : undefined));
+        return { productId: input.productId, deleted: deleted.length };
+      }),
     preview: publicProcedure
       .input(z.object({ productId: z.number().int().positive() }))
       .query(async ({ input }) => {

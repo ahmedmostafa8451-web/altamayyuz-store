@@ -409,3 +409,5 @@ a { color: inherit; text-decoration: none; }
 .cover-side-wave{display:none!important}
 .product-cover .cover-title{position:relative;z-index:2}
 .supervisor-photo{image-rendering:auto}
+
+.admin-file-actions{display:flex;flex-direction:column;align-items:flex-end;gap:9px}.admin-file-actions>div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}.admin-file-actions button,.admin-danger-button{display:inline-flex;align-items:center;gap:5px;border:1px solid #ddd4c2;background:#fbf8f0;color:#7d5c2f;border-radius:9px;padding:7px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}.admin-file-actions button.danger,.admin-danger-button{border-color:#efc9c3;background:#fff3f1;color:#a5483d}.admin-current-files{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid #e7e1d5;background:#fbf8f0;border-radius:12px;padding:12px 14px;color:#173247;font-size:13px}.admin-current-files span{background:#fff;border:1px solid #ece8df;border-radius:999px;padding:5px 9px}

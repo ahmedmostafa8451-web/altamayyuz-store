@@ -152,6 +152,20 @@ export async function upsertProductFile(file: InsertProductFile) {
   return rows[0];
 }
 
+export async function deleteProductFiles(productId: number, kind?: "word" | "pdf") {
+  const db = await getDb();
+  if (!db) {
+    const rows = await readLocalFiles();
+    const deleted = rows.filter((r) => r.productId === productId && (!kind || r.kind === kind));
+    await writeLocalFiles(rows.filter((r) => !(r.productId === productId && (!kind || r.kind === kind))));
+    return deleted as any[];
+  }
+  const condition = kind ? and(eq(productFiles.productId, productId), eq(productFiles.kind, kind)) : eq(productFiles.productId, productId);
+  const deleted = await db.select().from(productFiles).where(condition);
+  await db.delete(productFiles).where(condition);
+  return deleted as any[];
+}
+
 export async function getProductFile(productId: number, kind: "word" | "pdf" = "word") {
   const db = await getDb();
   if (!db) return (await readLocalFiles()).find((r) => r.productId === productId && r.kind === kind) as any;

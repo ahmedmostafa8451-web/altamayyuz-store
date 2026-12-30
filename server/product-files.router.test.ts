@@ -6,12 +6,12 @@ const mocks = vi.hoisted(() => ({
   getProductFile: vi.fn(async () => ({ productId: 1, fileName: "sample.docx", fileKey: "private/sample.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", fileSize: 1024, status: "ready", previewText: "مقتطف محمي", createdAt: new Date(), updatedAt: new Date() })),
 }));
 
-vi.mock("./storage", () => ({ storagePut: mocks.storagePut, storageGetSignedUrl: vi.fn(async () => "https://signed.example/file") }));
+vi.mock("./storage", () => ({ storagePut: mocks.storagePut, storageDelete: vi.fn(async () => undefined), storageGetSignedUrl: vi.fn(async () => "https://signed.example/file") }));
 vi.mock("./convertWord", () => ({
   convertWordToPdf: vi.fn(async () => Buffer.from("%PDF-1.7 converted")),
   pdfNameFor: (name: string) => name.replace(/\.docx?$/i, ".pdf"),
 }));
-vi.mock("./db", () => ({ createOrder: vi.fn(), getOrderItems: vi.fn(), listOrders: vi.fn(), getProductFile: mocks.getProductFile, listProductFiles: vi.fn(async () => []), upsertProductFile: mocks.upsertProductFile, listCustomerPurchases: vi.fn(async () => []), getCustomerDownload: vi.fn(async () => undefined), listProductTitles: vi.fn(async () => []), renameProduct: vi.fn(), listProductOverrides: vi.fn(async () => []), updateProductOverride: vi.fn() }));
+vi.mock("./db", () => ({ createOrder: vi.fn(), getOrderItems: vi.fn(), listOrders: vi.fn(), getProductFile: mocks.getProductFile, listProductFiles: vi.fn(async () => []), upsertProductFile: mocks.upsertProductFile, listCustomerPurchases: vi.fn(async () => []), getCustomerDownload: vi.fn(async () => undefined), listProductTitles: vi.fn(async () => []), renameProduct: vi.fn(), listProductOverrides: vi.fn(async () => []), updateProductOverride: vi.fn(), deleteProductFiles: vi.fn(async () => [{ productId: 1, kind: "word", fileKey: "private/sample.docx" }, { productId: 1, kind: "pdf", fileKey: "private/sample.pdf" }]) }));
 
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
@@ -50,6 +50,11 @@ describe("product file router procedures", () => {
     await expect(caller.files.upload({ ...baseInput, fileName: "sample.pdf", mimeType: "application/pdf" as never })).rejects.toThrow();
     const oversized = Buffer.alloc(8 * 1024 * 1024 + 1).toString("base64");
     await expect(caller.files.upload({ ...baseInput, base64: oversized })).rejects.toThrow(/حجم الملف/);
+  });
+
+  it("lets only the admin delete a product file", async () => {
+    await expect(appRouter.createCaller(context("user")).files.delete({ productId: 1 })).rejects.toThrow(/permission/i);
+    await expect(appRouter.createCaller(context("admin")).files.delete({ productId: 1 })).resolves.toEqual({ productId: 1, deleted: 2 });
   });
 
   it("returns a real protected preview without storage key or URL", async () => {

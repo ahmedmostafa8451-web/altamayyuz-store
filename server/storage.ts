@@ -3,7 +3,7 @@
 // Downloads return /manus-storage/{key} paths served via 307 redirect.
 
 import { ENV } from "./_core/env";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const localDir = () => path.resolve(process.env.DATA_DIR || "data", "uploads");
@@ -113,4 +113,13 @@ export async function storageGetSignedUrl(relKey: string): Promise<string> {
 
   const { url } = (await resp.json()) as { url: string };
   return url;
+}
+
+export async function storageDelete(relKey: string): Promise<void> {
+  if (!storageConfigured()) {
+    try { await unlink(localPath(relKey)); } catch { /* already gone */ }
+    return;
+  }
+  // Forge storage has no documented delete endpoint in this template; removing
+  // the product-file record makes the object unreachable from the store.
 }
