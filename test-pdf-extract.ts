@@ -1,0 +1,11 @@
+import { readFileSync } from "node:fs";
+import { extractPdfAnalysis } from "./server/analysisPdf";
+const bytes = readFileSync(process.argv[2]);
+const t0 = Date.now();
+const r = await extractPdfAnalysis(bytes);
+console.log("ms", Date.now()-t0, "source", r.source, "pages", r.pages);
+console.log("overall", r.overall, r.level, "count", r.indicators.length);
+console.log("below90", r.indicators.filter(i=>i.percent<90));
+console.log("validation", r.validation);
+console.log(r.indicators.map(i=>`${i.code}=${i.percent}`).join(" "));
+process.exit(0);

@@ -40,6 +40,8 @@ export function registerCommerceRoutes(app: Express) {
     }
   });
 
+
+
   // Signed download links sent by email/SMS after payment.
   app.get("/api/download/:token", async (req, res) => {
     const secret = process.env.DOWNLOAD_TOKEN_SECRET || process.env.JWT_SECRET || "";

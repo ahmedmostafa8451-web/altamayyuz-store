@@ -8,7 +8,7 @@ export const percentOf = (part: number, total: number) => total ? (part / total)
  * A reading is accepted only if indicator count, overall and below-90 set
  * are internally consistent; otherwise it is flagged, never silently used.
  * Known-good reference (Ahmed's report): 93% التميز, 49 indicators,
- * below 90 exactly 3-1-1-1 61.977, 3-1-1-2 77.087, 3-1-1-3 78.817, 1-4-1-4 87.75.
+ * below 90 exactly 3-1-1-1 61.9775, 3-1-1-2 77.0875, 3-1-1-3 78.8175, 1-4-1-4 87.75.
  */
 export function validateSelfEvaluation(overall: number, indicators: Indicator[]) {
   const below90 = indicators.filter((i) => i.percent < 90).sort((a, b) => a.percent - b.percent);
@@ -24,9 +24,9 @@ export function validateSelfEvaluation(overall: number, indicators: Indicator[])
 export const KNOWN_GOOD = {
   overall: 93, count: 49,
   below90: [
-    { code: "3-1-1-1", percent: 61.977 },
-    { code: "3-1-1-2", percent: 77.087 },
-    { code: "3-1-1-3", percent: 78.817 },
+    { code: "3-1-1-1", percent: 61.9775 },
+    { code: "3-1-1-2", percent: 77.0875 },
+    { code: "3-1-1-3", percent: 78.8175 },
     { code: "1-4-1-4", percent: 87.75 },
   ] as Indicator[],
 };
@@ -94,4 +94,67 @@ export function importIndicators(content: string): Indicator[] {
     } catch { /* fall through to text parsing */ }
   }
   return parseIndicators(content);
+}
+
+/** One OCR word with its position, as read from a rendered PDF page. */
+export interface OcrToken { text: string; x: number; y: number; width: number; height: number; confidence: number }
+
+/** Parse Tesseract TSV output into positioned tokens. */
+export function parseOcrTsv(tsv: string): OcrToken[] {
+  return tsv.split(/\r?\n/).slice(1).flatMap((line) => {
+    const c = line.split("\t");
+    if (c.length < 12 || !c[11].trim()) return [];
+    return [{ text: c[11].trim(), x: Number(c[6]) || 0, y: Number(c[7]) || 0, width: Number(c[8]) || 0, height: Number(c[9]) || 0, confidence: Number(c[10]) || 0 }];
+  });
+}
+
+const CODE_RE = /^[1-9]-\d-\d-\d$/;
+const PERCENT_RE = /^(\d{1,3}(?:\.\d+)?)%$/;
+
+/**
+ * Pair indicator codes with percents from OCR of the two table columns
+ * (code column and percent column cropped from the same page, so both
+ * share the same vertical coordinate system). Pairing is by nearest
+ * vertical position, never by guessing: a code without a percent token
+ * on its row is dropped and reported via the count mismatch upstream.
+ */
+export function pairIndicatorTokens(codeTokens: OcrToken[], percentTokens: OcrToken[]): Indicator[] {
+  const codes = codeTokens.filter((t) => CODE_RE.test(t.text) && t.confidence >= 40).sort((a, b) => a.y - b.y);
+  const percents = percentTokens
+    .flatMap((t) => {
+      const m = t.text.match(PERCENT_RE);
+      const value = m ? Number(m[1]) : NaN;
+      return m && t.confidence >= 40 && value >= 0 && value <= 100 ? [{ ...t, value }] : [];
+    })
+    .sort((a, b) => a.y - b.y);
+  const used = new Set<number>();
+  const out: Indicator[] = [];
+  for (const code of codes) {
+    let best = -1;
+    let bestDy = Infinity;
+    percents.forEach((p, i) => {
+      if (used.has(i)) return;
+      const dy = Math.abs(p.y + p.height / 2 - (code.y + code.height / 2));
+      if (dy < bestDy) { bestDy = dy; best = i; }
+    });
+    // Rows in the official report are ~200px apart at OCR scale; a match
+    // farther than 120px is not this row's percent.
+    if (best >= 0 && bestDy <= 120) {
+      used.add(best);
+      out.push({ code: code.text, percent: percents[best].value });
+    }
+  }
+  return out;
+}
+
+/** Overall percent from OCR tokens of the summary badge (e.g. "93%"). */
+export function overallFromTokens(tokens: OcrToken[]): number | null {
+  const candidates = tokens
+    .flatMap((t) => {
+      const m = t.text.match(PERCENT_RE);
+      const value = m ? Number(m[1]) : NaN;
+      return m && value > 0 && value <= 100 ? [{ value, confidence: t.confidence }] : [];
+    })
+    .sort((a, b) => b.confidence - a.confidence);
+  return candidates[0]?.value ?? null;
 }

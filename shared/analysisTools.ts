@@ -2,7 +2,7 @@ import { mean, normalizeDigits, parseIndicators, levelOf } from "./analysis";
 export type ToolKind="scores"|"diagnostic"|"zipgrade"|"card"|"targets"|"reflection"|"evaluation"|"gaps"|"plan"|"bank";
 export interface AnalysisTool{slug:string;name:string;group:string;desc:string;tags:string[];formats:string;kind:ToolKind;threshold:number;unit:string}
 const G1="نتائج الطلاب والاختبارات",G2="البطاقات الوطنية",G3="التقويم المدرسي",G4="خطط التحسين والممارسات";
-const F="Excel ‏(xlsx/xls)‎ · CSV · TXT · JSON";
+const F="PDF · Excel ‏(xlsx/xls)‎ · CSV · TXT · JSON · Word";
 export const ANALYSIS_TOOLS:AnalysisTool[]=[
 ["student-results","تحليل نتائج الطلاب",G1,"توزيع الدرجات ونسب الإتقان والطلاب دون المستهدف","scores",50],
 ["diagnostic","تحليل الاختبار التشخيصي",G1,"مهارات متقنة ومهارات تحتاج معالجة قبل التدريس","diagnostic",60],
@@ -55,4 +55,4 @@ export function analyzeRows(rows:DataRow[],threshold:number):AnalysisResult{
  if(!recommendations.length&&rows.length)recommendations.push("جميع العناصر بلغت المستهدف؛ حافظ على الممارسة ووثق الشواهد وشارك الخبرة.");
  return{count:rows.length,average:avg,median,sd,min:sorted[0]??0,max:sorted.at(-1)??0,passRate:vals.length?vals.filter(v=>v>=threshold).length/vals.length*100:0,below,ranked:[...rows].sort((a,b)=>b.value-a.value),bands,gaps,level:levelOf(avg),recommendations};
 }
-export const EXAMPLE="المؤشر,النسبة,المستهدف\n3-1-1-1,61.977,90\n3-1-1-2,77.087,90\n3-1-1-3,78.817,90\n1-4-1-4,87.75,90\n1-1-1-1,98,90";
+export const EXAMPLE="المؤشر,النسبة,المستهدف\n3-1-1-1,61.9775,90\n3-1-1-2,77.0875,90\n3-1-1-3,78.8175,90\n1-4-1-4,87.75,90\n1-1-1-1,98,90";

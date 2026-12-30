@@ -1,13 +1,17 @@
 # Altamayyuz store with server-side Word -> PDF conversion.
 # LibreOffice converts the single uploaded Word file to PDF automatically,
 # preserving the document layout for the watermarked preview and delivery.
-FROM node:22-bookworm-slim
+FROM node:22-trixie-slim
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
        libreoffice-writer \
        fonts-noto-core \
        fonts-noto-ui-core \
+       fonts-liberation \
+       fonts-crosextra-carlito \
+       fonts-crosextra-caladea \
+       fonts-dejavu-core \
        fontconfig \
        ca-certificates \
   && fc-cache -f \
