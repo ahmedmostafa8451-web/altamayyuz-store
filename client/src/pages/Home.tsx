@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { getBundleLink } from "@/lib/catalogRelations";
+import { ROLES, STAGES, activeDiscount, matchesSearch, productBenefit, productRole, productTask, productTypeBadge, type Role } from "@/lib/catalogMeta";
 import { startLogin } from "@/const";
 import {
   ArrowLeft,
@@ -36,6 +37,11 @@ import {
   Compass,
   ClipboardList,
   Loader2,
+  Heart,
+  Star,
+  Eye,
+  BarChart3,
+  HelpCircle,
 } from "lucide-react";
 
 type Category = "الكل" | "الاعتماد المدرسي" | "رائد النشاط" | "التوجيه الطلابي" | "سجلات الشؤون التعليمية" | "سجلات شؤون الطلاب" | "سجلات الشؤون المدرسية" | "ملفات ISO" | "مجمعات خاصة";
@@ -50,6 +56,9 @@ type Product = {
   featured?: boolean;
   tone: string;
   bundleId?: number;
+  compareAtPrice?: number;
+  discountEndsAt?: string;
+  stage?: string;
 };
 
 type CartItem = Product & { quantity: number };
@@ -137,24 +146,48 @@ const money = (value: number) => `${value.toFixed(2)} ر.س`;
 
 export type PriceFilter = "all" | "under50" | "50to150" | "over150";
 
-export const filterAndSortProducts = (items: Product[], activeCategory: Category, search: string, priceFilter: PriceFilter = "all") => items
+export type SortKey = "featured" | "priceAsc" | "priceDesc" | "pages" | "title";
+export type CatalogFilters = { role?: Role | "الكل"; stage?: string; format?: string; favoritesOnly?: boolean; favorites?: number[]; tab?: string };
+
+export const filterAndSortProducts = (items: Product[], activeCategory: Category, search: string, priceFilter: PriceFilter = "all", sort: SortKey = "priceDesc", extra: CatalogFilters = {}) => items
   .filter((product) => {
     const matchesCategory = activeCategory === "الكل" || product.category === activeCategory;
-    const query = search.trim();
-    const matchesSearch = !query || `${product.title} ${product.category} ${product.description}`.includes(query);
+    const haystack = `${product.title} ${product.category} ${product.description} ${productRole(product)} ${productTask(product)} ${productTypeBadge(product)}`;
     const matchesPrice = priceFilter === "all"
       || (priceFilter === "under50" && product.price < 50)
       || (priceFilter === "50to150" && product.price >= 50 && product.price <= 150)
       || (priceFilter === "over150" && product.price > 150);
-    return matchesCategory && matchesSearch && matchesPrice;
+    const matchesRole = !extra.role || extra.role === "الكل" || productRole(product) === extra.role;
+    const matchesStage = !extra.stage || extra.stage === "كل المراحل" || !product.stage || product.stage === extra.stage;
+    const matchesFormat = !extra.format || extra.format === "الكل" || (extra.format === "أداة تحليل" ? productTypeBadge(product) === "أداة تحليل" : true);
+    const matchesFav = !extra.favoritesOnly || (extra.favorites ?? []).includes(product.id);
+    const matchesTab = !extra.tab || extra.tab === "الكل"
+      || (extra.tab === "المميزة" && product.featured)
+      || (extra.tab === "المجمعات" && /مجمع|حزمة/.test(product.title))
+      || (extra.tab === "أقل من 50" && product.price < 50);
+    return matchesCategory && matchesSearch(haystack, search) && matchesPrice && matchesRole && matchesStage && matchesFormat && matchesFav && matchesTab;
   })
-  .sort((a, b) => b.price - a.price);
+  .sort((a, b) => sort === "priceAsc" ? a.price - b.price
+    : sort === "pages" ? b.pages - a.pages
+    : sort === "title" ? a.title.localeCompare(b.title, "ar")
+    : sort === "featured" ? Number(b.featured ?? false) - Number(a.featured ?? false) || b.price - a.price
+    : b.price - a.price);
 
 export default function Home() {
   const [activeCategory, setActiveCategory] = useState<Category>("الكل");
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>(() => { try { const saved = JSON.parse(localStorage.getItem("altamayyuz-cart") || "[]") as { id: number; quantity: number }[]; return saved.flatMap((x) => { const prod = products.find((y) => y.id === x.id); return prod ? [{ ...prod, quantity: x.quantity }] : []; }); } catch { return []; } });
+  useEffect(() => { localStorage.setItem("altamayyuz-cart", JSON.stringify(cart.map((x) => ({ id: x.id, quantity: x.quantity })))); }, [cart]);
   const [search, setSearch] = useState("");
   const [priceFilter, setPriceFilter] = useState<PriceFilter>("all");
+  const [roleFilter, setRoleFilter] = useState<Role | "الكل">("الكل");
+  const [stageFilter, setStageFilter] = useState("كل المراحل");
+  const [formatFilter, setFormatFilter] = useState("الكل");
+  const [sortKey, setSortKey] = useState<SortKey>("featured");
+  const [tab, setTab] = useState("الكل");
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [favorites, setFavorites] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem("altamayyuz-favorites") || "[]"); } catch { return []; } });
+  useEffect(() => { localStorage.setItem("altamayyuz-favorites", JSON.stringify(favorites)); }, [favorites]);
+  const toggleFavorite = (id: number) => setFavorites((cur) => cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
   const [preview, setPreview] = useState<Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -182,7 +215,7 @@ export default function Home() {
     researchChat.mutate({ messages: next });
   };
 
-  const filteredProducts = useMemo(() => filterAndSortProducts(products, activeCategory, search, priceFilter), [activeCategory, search, priceFilter]);
+  const filteredProducts = useMemo(() => filterAndSortProducts(products, activeCategory, search, priceFilter, sortKey, { role: roleFilter, stage: stageFilter, format: formatFilter, favoritesOnly, favorites, tab }), [activeCategory, search, priceFilter, sortKey, roleFilter, stageFilter, formatFilter, favoritesOnly, favorites, tab]);
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -232,7 +265,7 @@ export default function Home() {
               <h1>كل سجل تحتاجه مدرستك، <em>في مكان واحد.</em></h1>
               <p>سجلات إدارية ومدرسية مصممة بعناية لتمنحك تنظيمًا أوضح، إنجازًا أسرع، وملفات تليق بعملك التربوي.</p>
               <div className="hero-actions"><a className="primary-button" href="#products">تصفح السجلات <ArrowLeft size={18} /></a><button className="text-button" onClick={() => setActiveCategory("الاعتماد المدرسي")}>اكتشف الأكثر طلبًا <ChevronLeft size={17} /></button></div>
-              <div className="hero-proof"><div className="avatars"><span>م</span><span>ن</span><span>س</span><span>+</span></div><p><strong>اختيار أكثر من ١,٢٠٠ مدرسة</strong><br /><small>جودة تواكب يومك الدراسي</small></p></div>
+              <div className="hero-proof"><div className="avatars"><span>م</span><span>ن</span><span>س</span><span>+</span></div><p><strong>معاينة قبل الشراء</strong><br /><small>أول 3 صفحات PDF بعلامة مائية</small></p></div>
             </div>
             <div className="hero-visual">
               <div className="hero-orbit orbit-one"></div><div className="hero-orbit orbit-two"></div>
@@ -244,7 +277,10 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="stats-strip"><div><strong>43+</strong><span>سجلًا متخصصًا</span></div><div><strong>100%</strong><span>ملفات قابلة للتعديل</span></div><div><strong>فوري</strong><span>تسليم بعد الدفع</span></div><div><strong>آمن</strong><span>دفع إلكتروني موثوق</span></div></section>
+        <section className="stats-strip"><div><strong>{products.length}</strong><span>منتجًا في المتجر</span></div><div><strong>23</strong><span>أداة في منصات التحليل</span></div><div><strong>3 صفحات</strong><span>معاينة PDF بعلامة مائية</span></div><div><strong>STC Pay</strong><span>الدفع والتسليم الفوري</span></div></section>
+
+        <section className="section roles-section" id="roles"><div className="section-heading"><div><span className="section-kicker">تسوق بحسب دورك</span><h2>أقسامنا <em>حسب المهمة.</em></h2></div><p>اختر دورك لتصفية المنتجات المناسبة لعملك مباشرة.</p></div><div className="role-grid">{ROLES.map((role) => <button key={role} className={`role-card ${roleFilter === role ? "active" : ""}`} onClick={() => { setRoleFilter(roleFilter === role ? "الكل" : role); document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }}><span className="role-avatar">{role.charAt(0)}</span><strong>{role}</strong><small>{products.filter((x) => productRole(x) === role).length} منتجًا</small></button>)}</div>
+        <div className="analysis-banner"><div><span className="section-kicker">ميزة التميز</span><h3><BarChart3 size={22} /> منصات التحليل — 23 أداة</h3><p>تحليل النتائج والتقويم الذاتي وخطط التحسين بجوار ملفاتك الإدارية، مع تحقق من قراءة الأرقام والمؤشرات قبل إخراج النسب.</p></div><a className="primary-button" href="/analysis">افتح منصات التحليل <ArrowLeft size={17} /></a></div></section>
 
         <section className="section categories-section" id="categories"><div className="section-heading"><div><span className="section-kicker">تسوق حسب احتياجك</span><h2>سجلات مصممة <em>لمهمتك.</em></h2></div><p>اختر القسم المناسب واستعرض مجموعة من النماذج العملية التي تساعدك على إنجاز أعمالك بثقة.</p></div><div className="category-grid">{categories.map((category) => <button key={category.label} className={`category-card ${activeCategory === category.label ? "active" : ""}`} onClick={() => { setActiveCategory(category.label); document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }}><span className="category-number">{category.icon}</span><span className="category-icon"><BookOpen size={22} /></span><strong>{category.label}</strong><small>{category.count}</small><ChevronLeft className="category-arrow" size={18} /></button>)}</div></section>
 
@@ -252,16 +288,24 @@ export default function Home() {
 
         <section className="support-paths"><div className="section-heading"><div><span className="section-kicker">مسارات داعمة للمدرسة</span><h2>رعاية وصيانة،<br /><em>بمنهجية واضحة.</em></h2></div><p className="learning-intro">أدوات عملية تساعد فرق المدرسة على دعم صحة الطلاب وتعزيز بيئة آمنة ومنظمة.</p></div><div className="support-grid"><article className="support-card health"><div className="support-icon"><HeartPulse size={27} /></div><div><span className="section-kicker">مسار المرشد الصحي</span><h3>صحة الطالب أولًا</h3><p>سجلات ونماذج للمتابعة الصحية، التوعية، الحالات المرضية، والتقارير الصحية المدرسية.</p><button className="outline-button" onClick={() => toast.info("سيتم تجهيز منتجات المرشد الصحي قريبًا")}>استكشف المسار <ChevronLeft size={14} /></button></div></article><article className="support-card safety"><div className="support-icon"><ShieldAlert size={27} /></div><div><span className="section-kicker">مسار مسؤول الأمن والسلامة</span><h3>مدرسة أكثر أمانًا</h3><p>نماذج وخطط للتفقد، الإخلاء، إدارة المخاطر، وتوثيق إجراءات الأمن والسلامة.</p><button className="outline-button" onClick={() => toast.info("سيتم تجهيز منتجات الأمن والسلامة قريبًا")}>استكشف المسار <ChevronLeft size={14} /></button></div></article><article className="support-card iso"><div className="support-icon"><ClipboardCheck size={27} /></div><div><span className="section-kicker">ملفات ISO</span><h3>معايير، جودة، واعتماد</h3><p>نماذج وملفات تنظيمية تساعد على توثيق إجراءات الجودة والاستعداد لمتطلبات المعايير والاعتماد.</p><button className="outline-button" onClick={() => { setActiveCategory("ملفات ISO"); document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }}>استكشف ملفات ISO <ChevronLeft size={14} /></button></div></article><article className="support-card self-evaluation"><div className="support-icon"><CalendarDays size={27} /></div><div><span className="section-kicker">مجمعات خاصة</span><h3>مجمع التقويم الذاتي</h3><p>مجمع شامل يساعد المدرسة على تنظيم ملفات التقويم الذاتي والمتابعة والتوثيق في مكان واحد.</p><button className="outline-button" onClick={() => { setActiveCategory("مجمعات خاصة"); document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }}>عرض المجمع <ChevronLeft size={14} /></button></div></article><article className="support-card guidance"><div className="support-icon"><Compass size={27} /></div><div><span className="section-kicker">مجمعات التوجيه</span><h3>مجمع سجلات التوجيه الطلابي</h3><p>مجموعة منظمة لدعم أعمال التوجيه والإرشاد الطلابي والمتابعة والتوثيق المدرسي.</p><button className="outline-button" onClick={() => { setActiveCategory("التوجيه الطلابي"); document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }}>عرض المجمع <ChevronLeft size={14} /></button></div></article><article className="support-card operations"><div className="support-icon"><ClipboardList size={27} /></div><div><span className="section-kicker">مجمعات الإدارة المدرسية</span><h3>الخطة التشغيلية ومتابعة التنفيذ</h3><p>مجمع عملي يجمع الخطة التشغيلية والبرامج ومؤشرات المتابعة وتوثيق نسب الإنجاز.</p><button className="outline-button" onClick={() => { setActiveCategory("مجمعات خاصة"); document.getElementById("products")?.scrollIntoView({ behavior: "smooth" }); }}>عرض المجمع <ChevronLeft size={14} /></button></div></article></div></section>
 
-        <section className="section products-section" id="products"><div className="section-heading product-heading"><div><span className="section-kicker">منتجات مختارة</span><h2>{activeCategory === "الكل" ? <>الأكثر طلبًا <em>هذا الفصل.</em></> : <>{activeCategory} <em>بجودة التميز.</em></>}</h2></div><div className="filter-pills"><button className={activeCategory === "الكل" ? "selected" : ""} onClick={() => setActiveCategory("الكل")}>الكل</button>{categories.map((category) => <button key={category.label} className={activeCategory === category.label ? "selected" : ""} onClick={() => setActiveCategory(category.label)}>{category.label}</button>)}</div></div><div className="catalog-toolbar"><label className="catalog-search"><Search size={18} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث باسم السجل أو التصنيف أو الوصف..." aria-label="البحث المتقدم في المنتجات" />{search && <button type="button" onClick={() => setSearch("")} aria-label="مسح البحث"><X size={16} /></button>}</label><label className="price-filter"><SlidersHorizontal size={16} /><span>السعر</span><select value={priceFilter} onChange={(event) => setPriceFilter(event.target.value as PriceFilter)} aria-label="تصفية المنتجات حسب السعر"><option value="all">كل الأسعار</option><option value="under50">أقل من 50 ر.س</option><option value="50to150">من 50 إلى 150 ر.س</option><option value="over150">أكثر من 150 ر.س</option></select></label><div className="catalog-result-count">عرض <strong>{filteredProducts.length}</strong> منتجًا</div><button className="reset-filters" type="button" onClick={() => { setSearch(""); setActiveCategory("الكل"); setPriceFilter("all"); }}><RotateCcw size={14} /> إعادة ضبط</button></div><div className="product-grid">{filteredProducts.map((product) => <article className="product-card" key={product.id}><button className={`product-cover ${product.tone}`} onClick={() => setPreview(product)} aria-label={`معاينة ${product.title}`}><span className="cover-side-wave one"></span><span className="cover-side-wave two"></span><span className="cover-label">سجل إداري</span><span className="cover-meta">التميز · ١٤٤٨ هـ</span><div className="cover-title"><span>سجل</span><strong>{product.title.replace("سجل ", "")}</strong><small>العام الدراسي ١٤٤٨ هـ</small></div><span className="cover-watermark">التميز</span><small className="cover-footer-label">ملف Word قابل للتعديل</small></button><div className="product-info"><span className="product-category">{product.category}</span><h3>{product.title}</h3><a className="detail-link" href={`/product/${product.id}`}>عرض صفحة المنتج <ChevronLeft size={13} /></a>{getBundleLink(product) && <a className="bundle-link" href={getBundleLink(product)!}>ضمن المجمع الكامل <ChevronLeft size={12} /></a>}<p>{product.description}</p><div className="product-meta"><span><FileText size={14} /> {product.pages} صفحة</span><strong>{money(product.price)}</strong></div><div className="product-card-actions"><button className="outline-button" onClick={() => setPreview(product)}>معاينة</button><button className="add-button" onClick={() => addToCart(product)}>أضف للسلة <Plus size={16} /></button></div></div></article>)}</div>{filteredProducts.length === 0 && <div className="empty-state">لا توجد نتائج مطابقة للبحث الحالي.</div>}</section>
+        <section className="section products-section" id="products"><div className="section-heading product-heading"><div><span className="section-kicker">منتجات مختارة</span><h2>{activeCategory === "الكل" ? <>الأكثر طلبًا <em>هذا الفصل.</em></> : <>{activeCategory} <em>بجودة التميز.</em></>}</h2></div><div className="filter-pills"><button className={activeCategory === "الكل" ? "selected" : ""} onClick={() => setActiveCategory("الكل")}>الكل</button>{categories.map((category) => <button key={category.label} className={activeCategory === category.label ? "selected" : ""} onClick={() => setActiveCategory(category.label)}>{category.label}</button>)}</div></div><div className="product-tabs">{["الكل","المميزة","المجمعات","أقل من 50"].map((t) => <button key={t} className={tab === t ? "selected" : ""} onClick={() => setTab(t)}>{t === "المميزة" ? "الأكثر طلبًا" : t}</button>)}<button className={favoritesOnly ? "selected" : ""} onClick={() => setFavoritesOnly(!favoritesOnly)}><Heart size={14} /> المفضلة ({favorites.length})</button></div><div className="catalog-toolbar"><label className="catalog-search"><Search size={18} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث: سجل، كشف، خطة، شاهد، اعتماد..." aria-label="البحث المتقدم في المنتجات" />{search && <button type="button" onClick={() => setSearch("")} aria-label="مسح البحث"><X size={16} /></button>}</label><label className="price-filter"><SlidersHorizontal size={16} /><span>السعر</span><select value={priceFilter} onChange={(event) => setPriceFilter(event.target.value as PriceFilter)} aria-label="تصفية المنتجات حسب السعر"><option value="all">كل الأسعار</option><option value="under50">أقل من 50 ر.س</option><option value="50to150">من 50 إلى 150 ر.س</option><option value="over150">أكثر من 150 ر.س</option></select></label><label className="price-filter"><span>الدور</span><select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value as Role | "الكل")} aria-label="تصفية حسب الدور"><option value="الكل">كل الأدوار</option>{ROLES.map((r) => <option key={r} value={r}>{r}</option>)}</select></label><label className="price-filter"><span>المرحلة</span><select value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} aria-label="تصفية حسب المرحلة">{STAGES.map((r) => <option key={r} value={r}>{r}</option>)}</select></label><label className="price-filter"><span>الصيغة</span><select value={formatFilter} onChange={(e) => setFormatFilter(e.target.value)} aria-label="تصفية حسب الصيغة"><option value="الكل">كل الصيغ</option><option value="Word + PDF">Word + PDF</option><option value="أداة تحليل">أداة تحليل</option></select></label><label className="price-filter"><span>الفرز</span><select value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} aria-label="فرز المنتجات"><option value="featured">الأكثر طلبًا</option><option value="priceAsc">السعر: من الأقل</option><option value="priceDesc">السعر: من الأعلى</option><option value="pages">عدد الصفحات</option><option value="title">الاسم</option></select></label><div className="catalog-result-count">عرض <strong>{filteredProducts.length}</strong> منتجًا</div><button className="reset-filters" type="button" onClick={() => { setSearch(""); setActiveCategory("الكل"); setPriceFilter("all"); setRoleFilter("الكل"); setStageFilter("كل المراحل"); setFormatFilter("الكل"); setTab("الكل"); setFavoritesOnly(false); }}><RotateCcw size={14} /> إعادة ضبط</button></div><div className="product-grid">{filteredProducts.map((product) => { const discount = activeDiscount(product.price, product.compareAtPrice, product.discountEndsAt); const fav = favorites.includes(product.id); return <article className="product-card" key={product.id}><div className="product-cover-wrap"><button className={`product-cover square ${product.tone}`} onClick={() => setPreview(product)} aria-label={`معاينة ${product.title}`}><span className="cover-label">{productTypeBadge(product)}</span><span className="cover-meta">التميز · ١٤٤٨ هـ</span><div className="cover-title"><strong>{product.title}</strong><small>{productTask(product)} · {productRole(product)}</small></div><span className="cover-watermark">التميز</span><small className="cover-footer-label"><Eye size={13} /> معاينة 3 صفحات بعلامة مائية</small></button><button className={`favorite-button ${fav ? "active" : ""}`} onClick={() => toggleFavorite(product.id)} aria-label={fav ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}><Heart size={17} fill={fav ? "currentColor" : "none"} /></button>{discount && <span className="discount-badge">خصم {discount.percent}%{discount.endsAt ? ` حتى ${discount.endsAt}` : ""}</span>}</div><div className="product-info"><span className="product-category">{product.category} · {productTask(product)}</span><h3><a href={`/product/${product.id}`}>{product.title}</a></h3><p className="benefit-line">{productBenefit(product)}</p><p>{product.description}</p>{getBundleLink(product) && <a className="bundle-link" href={getBundleLink(product)!}>ضمن المجمع الكامل <ChevronLeft size={12} /></a>}<div className="price-row"><strong className="price-now">{money(product.price)}</strong>{discount && <del className="price-was">{money(discount.compareAtPrice)}</del>}<small>شامل الضريبة</small></div><div className="product-card-actions"><button className="outline-button" onClick={() => setPreview(product)}>معاينة</button><button className="add-button" onClick={() => addToCart(product)}>أضف إلى السلة <Plus size={16} /></button></div></div></article>; })}</div>{filteredProducts.length === 0 && <div className="empty-state">لا توجد نتائج مطابقة للبحث الحالي.</div>}</section>
 
         <section className="benefits-section" id="why"><div className="benefit-intro"><span className="section-kicker">اختيارك الأذكى</span><h2>نرتب التفاصيل،<br /><em>لتتفرغ للأهم.</em></h2><p>نؤمن أن السجل الجيد لا يختصر الوقت فقط، بل يمنحك وضوحًا واحترافية في كل خطوة.</p></div><div className="benefit-list"><div><span><ShieldCheck size={22} /></span><div><strong>جودة تليق بمدرستك</strong><p>نماذج عملية بتنسيق أنيق ومحتوى واضح.</p></div></div><div><span><PackageCheck size={22} /></span><div><strong>تسليم رقمي فوري</strong><p>استلم ملفاتك Word وPDF مباشرة بعد تأكيد الدفع.</p></div></div><div><span><Truck size={22} /></span><div><strong>تحديثات مستمرة</strong><p>نطوّر السجلات بما يواكب احتياج الميدان.</p></div></div></div><div className="benefit-quote"><Sparkles size={20} /><p>“التميز ليس في إنجاز العمل فقط، بل في طريقة إنجازه.”</p><small>— فلسفة التميز</small></div></section>
+
+        <section className="section faq-section" id="faq"><div className="section-heading"><div><span className="section-kicker"><HelpCircle size={14} /> أسئلة شائعة</span><h2>قبل أن <em>تشتري.</em></h2></div></div><div className="faq-list">
+        <details><summary>كيف أستلم الملف بعد الدفع؟</summary><p>بعد تأكيد دفع STC Pay تصلك رسالة تأكيد وروابط تنزيل ملفي Word وPDF على جوالك وبريدك، وتجدها أيضًا في «ملفاتي المشتراة» بحسابك.</p></details>
+        <details><summary>هل أستطيع معاينة الملف قبل الشراء؟</summary><p>نعم، تعرض صفحة كل منتج أول 3 صفحات من PDF بعلامة مائية، دون كشف الملف الكامل.</p></details>
+        <details><summary>ما طرق الدفع المتاحة؟</summary><p>الدفع عبر STC Pay فقط، برقم جوالك ورمز تحقق يصلك عليه.</p></details>
+        <details><summary>هل الملفات قابلة للتعديل؟</summary><p>نعم، تستلم Word قابلًا للتعديل وPDF جاهزًا للطباعة.</p></details>
+        <details><summary>ما منصات التحليل؟</summary><p>23 أداة لتحليل النتائج والتقويم الذاتي وخطط التحسين، مدمجة في الموقع بجوار الملفات الإدارية.</p></details>
+        </div></section>
 
         <section className="newsletter"><div><span className="section-kicker">كن على اطلاع</span><h2>أفكار ونماذج جديدة<br /><em>تصلك أولًا.</em></h2></div><div className="newsletter-form"><input placeholder="أدخل بريدك الإلكتروني" type="email" /><button onClick={() => toast.success("تم تسجيل بريدك بنجاح")}>اشترك الآن <Send size={17} /></button><small>لا رسائل مزعجة. فقط كل ما يفيدك.</small></div></section>
 
         <section className="research-section" id="research"><div className="research-copy"><span className="section-kicker">خدمة إضافية من التميز</span><h2>تحتاج بحثًا مرتبًا؟<br /><em>ابدأ محادثة.</em></h2><p>اطلب إعداد بحث أو خطة أو تقرير بطريقة منظمة عبر محادثة داخلية، مع تحديد الموضوع والمرحلة الدراسية وعدد الصفحات والموعد المطلوب.</p><button className="primary-button" onClick={() => setResearchOpen(true)}>ابدأ طلب البحث <Send size={17} /></button></div><div className="research-card"><div className="research-card-head"><span><Sparkles size={16} /> مساعد التميز</span><i></i></div><div className="research-bubble assistant">مرحبًا، كيف أساعدك في إعداد بحثك اليوم؟</div><div className="research-bubble user">أحتاج بحثًا عن أساليب التواصل الداخلي في المدرسة.</div><div className="research-bubble assistant">ممتاز. سأحتاج المرحلة الدراسية، عدد الصفحات، والمراجع المطلوبة.</div><span className="research-watermark">التميز</span></div></section>
       </main>
 
-      <footer className="site-footer"><div className="brand footer-brand"><span className="brand-mark"><FileText size={20} /></span><span><strong>التميز</strong><small>للسجلات المدرسية</small></span></div><p>سجلات مدرسية وإدارية ترفع جودة العمل.</p><div className="footer-links"><a href="#categories">التصنيفات</a><a href="#products">المنتجات</a><a href="/analysis">منصة التحليل</a><button onClick={() => startLogin("/admin")}>دخول الإدارة</button></div><small>© 2025 التميز. جميع الحقوق محفوظة.</small></footer>
+      <footer className="site-footer"><div className="brand footer-brand"><span className="brand-mark"><FileText size={20} /></span><span><strong>التميز</strong><small>للسجلات المدرسية</small></span></div><p>سجلات مدرسية وإدارية ترفع جودة العمل.</p><div className="footer-links"><a href="#categories">التصنيفات</a><a href="#products">المنتجات</a><a href="/analysis">منصة التحليل</a><button onClick={() => startLogin("/admin")}>دخول الإدارة</button></div><div className="footer-trust"><span><ShieldCheck size={15} /> دفع آمن عبر STC Pay فقط</span><span><PackageCheck size={15} /> تسليم رقمي فوري Word + PDF</span><span><Eye size={15} /> معاينة 3 صفحات بعلامة مائية قبل الشراء</span></div><small>© 2025 التميز. جميع الحقوق محفوظة.</small></footer>
 
       {preview && <div className="modal-backdrop" onClick={() => setPreview(null)}><div className="preview-modal" onClick={(e) => e.stopPropagation()}><button className="modal-close" onClick={() => setPreview(null)}><X size={20} /></button><div className={`preview-cover ${preview.tone}`}><span className="preview-watermark">التميز</span><FileText size={55} /><strong>{preview.title}</strong><small>معاينة محدودة — الملف الكامل بصيغة Word بعد الدفع</small></div><div className="preview-body"><span className="product-category">{preview.category}</span><h2>{preview.title}</h2><p>{preview.description}</p><div className="preview-detail"><span>عدد الصفحات <strong>{preview.pages}</strong></span><span>الصيغة <strong>Word</strong></span><span>السعر <strong>{money(preview.price)}</strong></span></div><div className="protected-note"><ShieldCheck size={17} /> المعاينة محمية بعلامة مائية ولا تتضمن الملف الكامل.</div>{protectedPreview.data?.previewPdfUrl && <iframe title="معاينة PDF جزئية بعلامة مائية" src={protectedPreview.data.previewPdfUrl} className="preview-pdf-frame" />}
 <div className="modal-preview-content" aria-live="polite">{protectedPreview.isLoading ? <div className="modal-preview-loading"><Loader2 className="spin" size={18} /> جارٍ تجهيز المقتطف المحمي...</div> : protectedPreview.data?.previewText ? <p className="modal-preview-text">{protectedPreview.data.previewText}</p> : <p className="modal-preview-empty">لا تتوفر معاينة لهذا الملف حاليًا. يمكنك الاستفسار من الإدارة قبل الشراء.</p>}</div><button className="primary-button full-button" onClick={() => { addToCart(preview); setPreview(null); setCartOpen(true); }}>أضف إلى السلة <ShoppingBag size={17} /></button></div></div></div>}

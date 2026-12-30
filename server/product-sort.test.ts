@@ -18,7 +18,7 @@ describe("catalog price sorting", () => {
   it("supports text search while preserving descending price order", () => {
     const result = filterAndSortProducts(products, "الكل", "سجل");
     expect(result.length).toBeGreaterThan(0);
-    expect(result.every((product) => `${product.title} ${product.category} ${product.description}`.includes("سجل"))).toBe(true);
+    expect(result.every((product) => /سجل|كشف|نموذج|استمارة|ملف|مجمع|حزمة/.test(`${product.title} ${product.category} ${product.description}`))).toBe(true); // بحث بمرادفات مدرسية
     expect(result.every((product, index) => index === 0 || result[index - 1].price >= product.price)).toBe(true);
   });
 

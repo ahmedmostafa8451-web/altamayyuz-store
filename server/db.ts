@@ -2,6 +2,16 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { InsertUser, users, orders, orderItems, InsertOrder, InsertOrderItem, productFiles, InsertProductFile } from "../drizzle/schema";
 import { ENV } from './_core/env';
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+// Local fallback (no DATABASE_URL): product files persist in DATA_DIR so the
+// store runs standalone; production uses MySQL when DATABASE_URL is set.
+type LocalFile = { id: number; productId: number; kind: string; fileName: string; fileKey: string; mimeType: string; fileSize: number; status: string; previewText: string | null; updatedAt: string };
+const localFilePath = () => path.resolve(process.env.DATA_DIR || "data", "product-files.json");
+async function readLocalFiles(): Promise<LocalFile[]> { try { return JSON.parse(await readFile(localFilePath(), "utf8")); } catch { return []; } }
+async function writeLocalFiles(rows: LocalFile[]) { await mkdir(path.dirname(localFilePath()), { recursive: true }); await writeFile(localFilePath(), JSON.stringify(rows, null, 2)); }
+
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -114,7 +124,15 @@ export async function getOrderItems(orderId: number) {
 
 export async function upsertProductFile(file: InsertProductFile) {
   const db = await getDb();
-  if (!db) throw new Error("Database is not available");
+  if (!db) {
+    const rows = await readLocalFiles();
+    const kind = file.kind ?? "word";
+    const existing = rows.findIndex((r) => r.productId === file.productId && r.kind === kind);
+    const row: LocalFile = { id: existing >= 0 ? rows[existing].id : rows.length + 1, productId: file.productId, kind, fileName: file.fileName, fileKey: file.fileKey, mimeType: file.mimeType, fileSize: file.fileSize, status: file.status ?? "uploaded", previewText: file.previewText ?? null, updatedAt: new Date().toISOString() };
+    if (existing >= 0) rows[existing] = row; else rows.push(row);
+    await writeLocalFiles(rows);
+    return row as any;
+  }
   await db.insert(productFiles).values(file).onDuplicateKeyUpdate({
     set: {
       fileName: file.fileName,
@@ -132,7 +150,7 @@ export async function upsertProductFile(file: InsertProductFile) {
 
 export async function getProductFile(productId: number, kind: "word" | "pdf" = "word") {
   const db = await getDb();
-  if (!db) return undefined;
+  if (!db) return (await readLocalFiles()).find((r) => r.productId === productId && r.kind === kind) as any;
   const rows = await db.select().from(productFiles).where(and(eq(productFiles.productId, productId), eq(productFiles.kind, kind))).limit(1);
   return rows[0];
 }
@@ -151,9 +169,9 @@ export async function markOrderPaid(orderId: number, paymentReference: string) {
   return getOrder(orderId);
 }
 
-export async function listProductFiles() {
+export async function listProductFiles(): Promise<any[]> {
   const db = await getDb();
-  if (!db) return [];
+  if (!db) return readLocalFiles() as Promise<any>;
   return db.select().from(productFiles);
 }
 

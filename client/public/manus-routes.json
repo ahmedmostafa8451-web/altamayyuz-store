@@ -1,0 +1,8 @@
+{
+  "routes": [
+    { "path": "/", "title": "المتجر" },
+    { "path": "/admin", "title": "لوحة الإدارة" },
+    { "path": "/product/:id", "title": "تفاصيل المنتج" },
+    { "path": "/account", "title": "حسابي ومشترياتي" }
+  ]
+}

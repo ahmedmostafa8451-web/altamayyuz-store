@@ -3,6 +3,18 @@
 // Downloads return /manus-storage/{key} paths served via 307 redirect.
 
 import { ENV } from "./_core/env";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+const localDir = () => path.resolve(process.env.DATA_DIR || "data", "uploads");
+const localPath = (key: string) => path.join(localDir(), normalizeKey(key).replace(/\.\./g, ""));
+export const storageConfigured = () => Boolean(ENV.forgeApiUrl && ENV.forgeApiKey);
+export async function storageGetBytes(relKey: string): Promise<Uint8Array> {
+  if (!storageConfigured()) return new Uint8Array(await readFile(localPath(relKey)));
+  const resp = await fetch(await storageGetSignedUrl(relKey));
+  if (!resp.ok) throw new Error(`Storage fetch failed (${resp.status})`);
+  return new Uint8Array(await resp.arrayBuffer());
+}
 
 function getForgeConfig() {
   const forgeUrl = ENV.forgeApiUrl;
@@ -33,8 +45,14 @@ export async function storagePut(
   data: Buffer | Uint8Array | string,
   contentType = "application/octet-stream",
 ): Promise<{ key: string; url: string }> {
-  const { forgeUrl, forgeKey } = getForgeConfig();
   const key = appendHashSuffix(normalizeKey(relKey));
+  if (!storageConfigured()) {
+    const dest = localPath(key);
+    await mkdir(path.dirname(dest), { recursive: true });
+    await writeFile(dest, typeof data === "string" ? data : Buffer.from(data as Uint8Array));
+    return { key, url: `/api/local-storage/${key}` };
+  }
+  const { forgeUrl, forgeKey } = getForgeConfig();
 
   // 1. Get presigned PUT URL from Forge
   const presignUrl = new URL("v1/storage/presign/put", forgeUrl + "/");
@@ -77,6 +95,7 @@ export async function storageGet(relKey: string): Promise<{ key: string; url: st
 }
 
 export async function storageGetSignedUrl(relKey: string): Promise<string> {
+  if (!storageConfigured()) return `/api/local-storage/${normalizeKey(relKey)}`;
   const { forgeUrl, forgeKey } = getForgeConfig();
   const key = normalizeKey(relKey);
 

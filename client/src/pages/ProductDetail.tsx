@@ -1,14 +1,89 @@
-import { ArrowRight, FileText, Plus, ShieldCheck, ShoppingBag, Layers3, Eye, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, FileText, Plus, ShieldCheck, ShoppingBag, Layers3, Eye, Loader2, Star, Heart, Check, BarChart3 } from "lucide-react";
 import { Link, useRoute } from "wouter";
+import { toast } from "sonner";
 import { products } from "./Home";
 import { trpc } from "@/lib/trpc";
+import { activeDiscount, productBenefit, productRole, productTask, productTypeBadge } from "@/lib/catalogMeta";
+
+const VIEWS = ["الغلاف", "صفحات داخلية", "المحتويات", "طريقة الاستلام"] as const;
 
 export default function ProductDetail() {
   const [, params] = useRoute("/product/:id");
   const product = products.find((item) => item.id === Number(params?.id)) ?? products[0];
   const bundle = product.bundleId ? products.find((item) => item.id === product.bundleId) : undefined;
   const bundleItems = product.bundleId ? products.filter((item) => item.bundleId === product.bundleId && item.id !== product.bundleId) : [];
+  const related = products.filter((item) => item.id !== product.id && productTask(item) === productTask(product)).slice(0, 4);
   const preview = trpc.files.preview.useQuery({ productId: product.id });
+  const [view, setView] = useState<(typeof VIEWS)[number]>("الغلاف");
+  const [fav, setFav] = useState(() => { try { return (JSON.parse(localStorage.getItem("altamayyuz-favorites") || "[]") as number[]).includes(product.id); } catch { return false; } });
+  const discount = activeDiscount(product.price, product.compareAtPrice, product.discountEndsAt);
 
-  return <div dir="rtl" className="detail-page"><header className="detail-header"><Link href="/" className="detail-brand"><span className="brand-mark"><FileText size={21} /></span><span><strong>التميز</strong><small>للسجلات المدرسية</small></span></Link><Link href="/" className="detail-back"><ArrowRight size={16} /> العودة للمتجر</Link></header><main className="detail-content"><div className={`detail-cover ${product.tone}`}><span>التميز</span><FileText size={64} /><strong>{product.title}</strong><small>معاينة محدودة بعلامة مائية</small><b>التميز</b></div><section className="detail-copy"><span className="product-category">{product.category}</span><h1>{product.title}</h1><p>{product.description}</p><div className="detail-facts"><div><small>عدد الصفحات</small><strong>{product.pages} صفحة</strong></div><div><small>الملف</small><strong>Word قابل للتعديل</strong></div><div><small>السعر</small><strong>{product.price.toFixed(2)} ر.س</strong></div></div>{bundle && <Link className="detail-bundle-link" href={`/product/${bundle.id}`}><Layers3 size={17} /><span>هذا السجل جزء من <strong>{bundle.title}</strong></span><ArrowRight size={14} /></Link>}<div className="detail-note"><ShieldCheck size={18} /><span>ستصلك النسخة الكاملة مباشرة إلى بريدك الإلكتروني بعد نجاح الدفع.</span></div><div className="detail-actions"><button className="primary-button"><ShoppingBag size={17} /> أضف إلى السلة</button><a className="outline-button detail-preview" href="#protected-preview"><Eye size={16} /> عرض المعاينة</a></div></section></main><section id="protected-preview" className="protected-preview"><div className="preview-heading"><div><span className="section-kicker">قبل الشراء</span><h2>معاينة محمية للمنتج</h2></div><span><ShieldCheck size={15} /> النسخة الكاملة محمية</span></div><div className="preview-sheet"><div className="preview-watermark">التميز · معاينة فقط · التميز</div>{preview.isLoading ? <div className="preview-loading" role="status" aria-live="polite"><div className="preview-skeleton-line wide" /><div className="preview-skeleton-line" /><div className="preview-skeleton-line short" /><span><Loader2 className="spin" size={18} /> جارٍ تجهيز المعاينة المحمية...</span></div> : preview.data?.previewText ? <p className="preview-text">{preview.data.previewText}</p> : <><FileText size={38} /><p className="preview-text">تتوفر المعاينة الجزئية بعد رفع ملف المنتج من لوحة الإدارة.</p></>}<small className="preview-protection-note">لا يتوفر زر تحميل، ولا يُكشف رابط ملف Word الكامل قبل إتمام الشراء.</small></div></section>{bundleItems.length > 0 && <section className="detail-bottom"><h2>السجلات التابعة لهذا المجمع</h2><div className="detail-related-grid">{bundleItems.map((item) => <Link key={item.id} href={`/product/${item.id}`} className="detail-related-item"><span><FileText size={16} /></span><p>{item.title}</p><small>{item.price.toFixed(2)} ر.س</small></Link>)}</div></section>}<section className="detail-bottom"><h2>ماذا يتضمن هذا السجل؟</h2><div><span><Plus size={16} /></span><p>نماذج منظمة وجاهزة للتعديل والطباعة وفق احتياج المدرسة.</p></div><div><span><Plus size={16} /></span><p>تنسيق عربي واضح يساعدك على التوثيق والمتابعة اليومية.</p></div></section></div>;
+  const toggleFav = () => {
+    try {
+      const cur = JSON.parse(localStorage.getItem("altamayyuz-favorites") || "[]") as number[];
+      const next = cur.includes(product.id) ? cur.filter((x) => x !== product.id) : [...cur, product.id];
+      localStorage.setItem("altamayyuz-favorites", JSON.stringify(next));
+      setFav(next.includes(product.id));
+    } catch { /* ignore */ }
+  };
+  const addToCart = () => {
+    try {
+      const cur = JSON.parse(localStorage.getItem("altamayyuz-cart") || "[]") as { id: number; quantity: number }[];
+      const found = cur.find((x) => x.id === product.id);
+      if (found) found.quantity += 1; else cur.push({ id: product.id, quantity: 1 });
+      localStorage.setItem("altamayyuz-cart", JSON.stringify(cur));
+    } catch { /* ignore */ }
+    toast.success("تمت الإضافة إلى السلة. أكمل الشراء من الصفحة الرئيسية.");
+  };
+
+  return <div dir="rtl" className="detail-page">
+    <header className="detail-header"><Link href="/" className="detail-brand"><span className="brand-mark"><FileText size={21} /></span><span><strong>التميز</strong><small>للسجلات المدرسية</small></span></Link><Link href="/" className="detail-back"><ArrowRight size={16} /> العودة للمتجر</Link></header>
+    <nav className="breadcrumb"><Link href="/">الرئيسية</Link> / <Link href="/#products">{product.category}</Link> / <span>{product.title}</span></nav>
+    <main className="detail-content">
+      <section className="detail-gallery">
+        <div className={`detail-cover square ${product.tone}`}>
+          <span className="cover-label">{productTypeBadge(product)}</span>
+          {view === "الغلاف" && <><FileText size={64} /><strong>{product.title}</strong><small>{productTask(product)} · {productRole(product)}</small></>}
+          {view === "صفحات داخلية" && <><Eye size={52} /><strong>معاينة أول 3 صفحات</strong><small>PDF بعلامة مائية — انظر قسم المعاينة أسفل الصفحة</small></>}
+          {view === "المحتويات" && <><Layers3 size={52} /><strong>{product.pages} صفحة</strong><small>Word قابل للتعديل + PDF للطباعة</small></>}
+          {view === "طريقة الاستلام" && <><ShoppingBag size={52} /><strong>تسليم فوري</strong><small>بعد تأكيد STC Pay على الجوال والبريد</small></>}
+          <b>التميز</b>
+        </div>
+        <div className="gallery-thumbs">{VIEWS.map((v) => <button key={v} className={view === v ? "selected" : ""} onClick={() => setView(v)}>{v}</button>)}</div>
+      </section>
+      <section className="detail-copy buy-column">
+        <span className="product-category">{product.category} · {productTask(product)} · {productRole(product)}</span>
+        <h1>{product.title}</h1>
+        <div className="rating-row"><span className="stars">{[1,2,3,4,5].map((i) => <Star key={i} size={15} />)}</span><small>لا تقييمات موثقة بعد — كن أول من يقيّم بعد الشراء</small></div>
+        <p className="benefit-line">{productBenefit(product)}</p>
+        <p>{product.description}</p>
+        <div className="price-row big"><strong className="price-now">{product.price.toFixed(2)} ر.س</strong>{discount && <><del className="price-was">{discount.compareAtPrice.toFixed(2)} ر.س</del><span className="discount-badge inline">خصم {discount.percent}%{discount.endsAt ? ` حتى ${discount.endsAt}` : ""}</span></>}<small>شامل الضريبة</small></div>
+        <div className="detail-facts"><div><small>عدد الصفحات</small><strong>{product.pages} صفحة</strong></div><div><small>الملفات</small><strong>Word + PDF</strong></div><div><small>الدفع</small><strong>STC Pay فقط</strong></div></div>
+        {bundle && <Link className="detail-bundle-link" href={`/product/${bundle.id}`}><Layers3 size={17} /><span>هذا السجل جزء من <strong>{bundle.title}</strong></span><ArrowRight size={14} /></Link>}
+        <div className="detail-actions">
+          <button className="primary-button" onClick={addToCart}><ShoppingBag size={17} /> أضف إلى السلة</button>
+          <a className="outline-button detail-preview" href="#protected-preview"><Eye size={16} /> معاينة 3 صفحات</a>
+          <button className={`favorite-button static ${fav ? "active" : ""}`} onClick={toggleFav} aria-label="المفضلة"><Heart size={17} fill={fav ? "currentColor" : "none"} /></button>
+        </div>
+        <div className="detail-note"><ShieldCheck size={18} /><span>بعد تأكيد دفع STC Pay تصلك رسالة تأكيد وروابط Word وPDF على جوالك وبريدك، وتجدها في «ملفاتي المشتراة».</span></div>
+        <a className="analysis-link" href="/analysis"><BarChart3 size={16} /> جرّب منصات التحليل الـ23 بجوار ملفاتك</a>
+      </section>
+    </main>
+
+    <section className="detail-sections">
+      <article><h2>كيف يعمل؟</h2><ol><li>عاين أول 3 صفحات PDF بعلامة مائية.</li><li>أضف المنتج إلى السلة وادفع عبر STC Pay برقم جوالك.</li><li>استلم Word وPDF فورًا على الجوال والبريد.</li><li>عدّل Word بهوية مدرستك واطبع PDF.</li></ol></article>
+      <article><h2>ماذا ستحصل عليه؟</h2><ul><li><Check size={15} /> ملف Word قابل للتعديل ({product.pages} صفحة).</li><li><Check size={15} /> نسخة PDF جاهزة للطباعة.</li><li><Check size={15} /> روابط تنزيل في رسالة التأكيد وفي حسابك.</li></ul></article>
+      <article><h2>مميزات إضافية</h2><ul><li><Check size={15} /> تنسيق عربي واضح للتوثيق والمتابعة.</li><li><Check size={15} /> مناسب لدور: {productRole(product)}.</li><li><Check size={15} /> منصات تحليل مدمجة في الموقع.</li></ul></article>
+      <article><h2>حدود الاستخدام</h2><p>المعاينة جزئية ومحمية بعلامة مائية، والملف الكامل يصلك بعد تأكيد الدفع. الاستخدام لمدرستك، ولا تُعاد إعادة بيع الملفات أو توزيعها.</p></article>
+    </section>
+
+    <section id="protected-preview" className="protected-preview"><div className="preview-heading"><div><span className="section-kicker">قبل الشراء</span><h2>معاينة أول 3 صفحات PDF بعلامة مائية</h2></div><span><ShieldCheck size={15} /> النسخة الكاملة محمية</span></div>
+      {preview.data?.previewPdfUrl && <iframe title="معاينة PDF جزئية بعلامة مائية" src={preview.data.previewPdfUrl} className="preview-pdf-frame" />}
+      <div className="preview-sheet"><div className="preview-watermark">التميز · معاينة فقط · التميز</div>{preview.isLoading ? <div className="preview-loading" role="status"><Loader2 className="spin" size={18} /> جارٍ تجهيز المعاينة المحمية...</div> : preview.data?.previewText ? <p className="preview-text">{preview.data.previewText}</p> : <><FileText size={38} /><p className="preview-text">تتوفر المعاينة الجزئية بعد رفع ملف المنتج من لوحة الإدارة.</p></>}<small className="preview-protection-note">لا يتوفر زر تحميل، ولا يُكشف رابط الملف الكامل قبل إتمام الشراء.</small></div>
+    </section>
+
+    {bundleItems.length > 0 && <section className="detail-bottom"><h2>السجلات التابعة لهذا المجمع</h2><div className="detail-related-grid">{bundleItems.map((item) => <Link key={item.id} href={`/product/${item.id}`} className="detail-related-item"><span><FileText size={16} /></span><p>{item.title}</p><small>{item.price.toFixed(2)} ر.س</small></Link>)}</div></section>}
+    {related.length > 0 && <section className="detail-bottom"><h2>يُكمل هذه المهمة</h2><div className="detail-related-grid">{related.map((item) => <Link key={item.id} href={`/product/${item.id}`} className="detail-related-item"><span><Plus size={16} /></span><p>{item.title}</p><small>{item.price.toFixed(2)} ر.س</small></Link>)}</div></section>}
+  </div>;
 }

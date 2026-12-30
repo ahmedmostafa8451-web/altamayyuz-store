@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { getCustomerDownload, getOrder, getOrderItems, getProductFile, markOrderPaid } from "./db";
-import { storageGetSignedUrl } from "./storage";
+import { storageGetBytes, storageGetSignedUrl } from "./storage";
 import { makeWatermarkedPreview } from "./previewPdf";
 import { commerceConfig, deliverOrder, fetchMoyasarPayment, signDownloadToken, verifyDownloadToken, verifyWebhookSecret } from "./commerce";
 
@@ -11,10 +11,7 @@ export function registerCommerceRoutes(app: Express) {
       const productId = Number(req.params.productId);
       const file = await getProductFile(productId, "pdf");
       if (!file) return res.status(404).json({ error: "لا تتوفر معاينة PDF لهذا المنتج" });
-      const signed = await storageGetSignedUrl(file.fileKey);
-      const resp = await fetch(signed);
-      if (!resp.ok) return res.status(502).json({ error: "تعذر جلب ملف المعاينة" });
-      const { bytes } = await makeWatermarkedPreview(new Uint8Array(await resp.arrayBuffer()), 3);
+      const { bytes } = await makeWatermarkedPreview(await storageGetBytes(file.fileKey), 3);
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader("Content-Disposition", "inline; filename=preview.pdf");
       res.setHeader("Cache-Control", "private, max-age=300");
