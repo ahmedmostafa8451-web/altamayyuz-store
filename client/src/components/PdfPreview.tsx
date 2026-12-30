@@ -37,8 +37,11 @@ export default function PdfPreview({ url }: { url: string }) {
           if (cancelled) return;
           const page = await pdf.getPage(pageNumber);
           const baseViewport = page.getViewport({ scale: 1 });
-          const targetWidth = Math.min(980, Math.max(320, host.clientWidth || 760));
-          const scale = Math.min(2, targetWidth / baseViewport.width);
+          const targetWidth = Math.min(1100, Math.max(320, host.clientWidth || 760));
+          // Render well above display size so Arabic glyphs stay crisp on
+          // retina/mobile screens instead of looking separated/blurry.
+          const pixelRatio = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+          const scale = Math.min(4, Math.max(2.75, (targetWidth * pixelRatio) / baseViewport.width));
           const viewport = page.getViewport({ scale });
           const wrap = document.createElement("figure");
           wrap.className = "pdf-preview-page";
@@ -57,7 +60,7 @@ export default function PdfPreview({ url }: { url: string }) {
           if (!context) throw new Error("canvas unavailable");
           context.fillStyle = "#fff";
           context.fillRect(0, 0, canvas.width, canvas.height);
-          await page.render({ canvasContext: context, viewport }).promise;
+          await page.render({ canvasContext: context, viewport, intent: "print", annotationMode: 0 }).promise;
         }
         if (!cancelled) {
           setPageCount(count);
@@ -73,7 +76,7 @@ export default function PdfPreview({ url }: { url: string }) {
   }, [url]);
 
   return (
-    <div className="pdf-preview" onContextMenu={(e) => e.preventDefault()}>
+    <div className="pdf-preview" dir="rtl" lang="ar" onContextMenu={(e) => e.preventDefault()}>
       {state === "loading" && <div className="pdf-preview-state" role="status"><Loader2 className="spin" size={18} /> جارٍ تجهيز صفحات المعاينة...</div>}
       {state === "error" && <div className="pdf-preview-state error" role="alert">تعذّر عرض صفحات المعاينة حاليًا. تواصل مع الإدارة قبل الشراء.</div>}
       <div ref={hostRef} className="pdf-preview-pages" aria-live="polite" />
