@@ -101,7 +101,7 @@ export const appRouter = router({
         const [word, pdf] = await Promise.all([getProductFile(input.productId, "word"), getProductFile(input.productId, "pdf")]);
         const file = word ?? pdf;
         if (!file) return null;
-        return { ...toProtectedPreview(file), hasPdfPreview: Boolean(pdf), previewPdfUrl: pdf ? `/api/preview/${input.productId}.pdf` : null };
+        return { ...toProtectedPreview(file), hasPdfPreview: Boolean(pdf), previewPageUrls: pdf ? [1, 2, 3].map((page) => `/api/preview/${input.productId}/page/${page}.png`) : [] };
       }),
     download: protectedProcedure
       .input(z.object({ orderId: z.number().int().positive(), productId: z.number().int().positive(), kind: z.enum(["word", "pdf"]).default("word") }))

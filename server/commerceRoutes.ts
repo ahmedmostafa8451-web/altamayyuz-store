@@ -1,21 +1,40 @@
 import type { Express } from "express";
 import { getCustomerDownload, getOrder, getOrderItems, getProductFile, markOrderPaid } from "./db";
 import { storageGetBytes, storageGetSignedUrl } from "./storage";
-import { makeWatermarkedPreview } from "./previewPdf";
+import { renderPreviewPages } from "./previewImages";
 import { commerceConfig, deliverOrder, fetchMoyasarPayment, signDownloadToken, verifyDownloadToken, verifyWebhookSecret } from "./commerce";
 
+const previewCache = new Map<string, Promise<Buffer[]>>();
+
 export function registerCommerceRoutes(app: Express) {
-  // Public partial PDF preview with watermark (first 3 pages only).
-  app.get("/api/preview/:productId.pdf", async (req, res) => {
+  // Public partial preview: first 3 pages rasterized on the server to
+  // watermarked PNG images (readable Arabic; no PDF reaches the browser,
+  // so there is no viewer/download/print UI).
+  app.get("/api/preview/:productId/page/:page.png", async (req, res) => {
     try {
       const productId = Number(req.params.productId);
+      const pageNumber = Number(req.params.page);
+      if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > 3) {
+        return res.status(404).json({ error: "صفحة معاينة غير متاحة" });
+      }
       const file = await getProductFile(productId, "pdf");
-      if (!file) return res.status(404).json({ error: "لا تتوفر معاينة PDF لهذا المنتج" });
-      const { bytes } = await makeWatermarkedPreview(await storageGetBytes(file.fileKey), 3);
-      res.setHeader("Content-Type", "application/pdf");
-      res.setHeader("Content-Disposition", "inline; filename=preview.pdf");
+      if (!file) return res.status(404).json({ error: "لا تتوفر معاينة لهذا المنتج" });
+      const cacheKey = `${productId}:${file.fileKey}:${file.fileSize ?? ""}:${file.updatedAt ?? ""}`;
+      let pending = previewCache.get(cacheKey);
+      if (!pending) {
+        if (previewCache.size >= 20) previewCache.clear();
+        pending = renderPreviewPages(await storageGetBytes(file.fileKey), 3);
+        previewCache.set(cacheKey, pending);
+        pending.catch(() => previewCache.delete(cacheKey));
+      }
+      const images = await pending;
+      const image = images[pageNumber - 1];
+      if (!image) return res.status(404).json({ error: "صفحة معاينة غير متاحة" });
+      res.setHeader("Content-Type", "image/png");
+      res.setHeader("Content-Disposition", "inline");
       res.setHeader("Cache-Control", "private, max-age=300");
-      return res.send(Buffer.from(bytes));
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      return res.send(image);
     } catch (e) {
       return res.status(500).json({ error: e instanceof Error ? e.message : "خطأ في المعاينة" });
     }

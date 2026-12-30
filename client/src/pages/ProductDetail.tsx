@@ -82,7 +82,7 @@ export default function ProductDetail() {
     </section>
 
     <section id="protected-preview" className="protected-preview"><div className="preview-heading"><div><span className="section-kicker">قبل الشراء</span><h2>معاينة أول 3 صفحات PDF بعلامة مائية</h2></div><span><ShieldCheck size={15} /> النسخة الكاملة محمية</span></div>
-      {preview.data?.previewPdfUrl && <PdfPreview url={preview.data.previewPdfUrl} />}
+      {preview.data?.previewPageUrls?.length ? <PdfPreview urls={preview.data.previewPageUrls} /> : null}
       <div className="preview-sheet"><div className="preview-watermark">التميز · معاينة فقط · التميز</div>{preview.isLoading ? <div className="preview-loading" role="status"><Loader2 className="spin" size={18} /> جارٍ تجهيز المعاينة المحمية...</div> : preview.data?.previewText ? <p className="preview-text">{preview.data.previewText}</p> : <><FileText size={38} /><p className="preview-text">تتوفر المعاينة الجزئية بعد رفع ملف المنتج من لوحة الإدارة.</p></>}<small className="preview-protection-note">لا يتوفر زر تحميل، ولا يُكشف رابط الملف الكامل قبل إتمام الشراء.</small></div>
     </section>
 
