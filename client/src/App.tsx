@@ -19,6 +19,7 @@ function Router() {
       <Route path={"/product/:id"} component={ProductDetail} />
       <Route path={"/account"} component={Account} />
       <Route path={"/analysis"} component={Analysis} />
+      <Route path={"/analysis/:tool"} component={Analysis} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />
