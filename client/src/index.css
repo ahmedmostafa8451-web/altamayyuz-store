@@ -431,3 +431,28 @@ a { color: inherit; text-decoration: none; }
 .section-folders{max-width:1200px;margin:28px auto 0;scroll-margin-top:110px}
 .section-folders h3{color:var(--navy);font-size:20px;margin:0 0 14px}
 @media(max-width:640px){.section-grid{grid-template-columns:1fr}.section-card{padding:24px 16px}}
+
+/* عرض مستوحى من files-custom: نسخة، بطاقات ملفات، معاينة متقابلة */
+.variant-picker{margin:18px 0}.variant-picker>span{display:block;margin-bottom:8px;color:var(--navy);font-weight:700;font-size:13px}
+.variant-picker>div{display:flex;gap:10px;flex-wrap:wrap}
+.variant-option{display:flex;align-items:center;gap:7px;padding:11px 18px;border:1.5px solid #dfe4e2;border-radius:14px;background:#fff;color:var(--navy);font-weight:700;text-decoration:none}
+.variant-option small{color:#8a9694;font-weight:400}
+.variant-option.selected{border-color:#2e7d5b;background:#eef7f1;color:#1d5c40}
+.selection-badges{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.selection-badges span{padding:5px 13px;border-radius:999px;background:#fff;border:1px solid #e4e8e6;color:#5c6b69;font-size:12px;font-weight:600}
+.file-cards{display:grid;gap:10px;margin:16px 0}
+.file-card{display:flex;align-items:center;gap:13px;padding:13px 16px;border:1.5px solid #e4e8e6;border-radius:16px;background:#fff;color:var(--navy);text-decoration:none}
+.file-card:hover{border-color:#2e7d5b}
+.file-card>span:nth-child(2){flex:1}.file-card strong,.file-card small{display:block}.file-card small{color:#8a9694;margin-top:3px}
+.file-card-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#eef7f1;color:#1d5c40}
+.whatsapp-order-button{display:inline-flex;align-items:center;gap:7px;padding:0 20px;border-radius:12px;background:#25a35a;color:#fff;font-weight:700;text-decoration:none}
+.pdf-preview-spread{display:flex;gap:14px;justify-content:center;align-items:flex-start}
+.pdf-preview-spread .pdf-preview-page{flex:1 1 0;max-width:1100px}
+.pdf-preview-page.off-spread{display:none}
+.pdf-preview-controls{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:14px}
+.pdf-preview-controls button{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:1px solid #dfe4e2;background:#fff;color:var(--navy);cursor:pointer}
+.pdf-preview-controls button:disabled{opacity:.35;cursor:default}
+.pdf-preview-controls .pdf-preview-fullscreen{display:inline-flex;width:auto;height:38px;padding:0 16px;border-radius:999px;gap:6px;font-weight:700}
+.pdf-preview-counter{color:#5c6b69;font-weight:700;font-size:13px}
+.pdf-preview:fullscreen{background:#122b3a;padding:22px;overflow:auto}
+@media(max-width:700px){.pdf-preview-spread{gap:7px}}

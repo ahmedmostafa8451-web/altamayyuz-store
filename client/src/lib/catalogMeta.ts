@@ -122,3 +122,32 @@ export function productSectionRole(p: MetaInput): string {
   }
   return "أخرى";
 }
+
+// اختيار النسخة بنين/بنات: نفس السجل بقسمين.
+export function baseProductTitle(title: string): string {
+  return title.replace(/\s*[—-]\s*(بنين|بنات)\s*$/, "").trim();
+}
+
+export function sectionVariants<T extends MetaInput & { id: number }>(products: T[], product: T): Partial<Record<Section, T>> {
+  const base = normalizeArabic(baseProductTitle(product.title));
+  const role = productSectionRole(product);
+  const out: Partial<Record<Section, T>> = {};
+  for (const item of products) {
+    const section = productSection(item);
+    if (!section) continue;
+    if (normalizeArabic(baseProductTitle(item.title)) === base && productSectionRole(item) === role) out[section] = item;
+  }
+  return out;
+}
+
+export function whatsappOrderLink(product: MetaInput & { price: number }): string {
+  const section = productSection(product);
+  const lines = [
+    "السلام عليكم، أرغب بطلب هذا الملف من متجر التميز:",
+    `المنتج: ${product.title}`,
+    section ? `القسم: قسم ${section} — ${productSectionRole(product)}` : `الفئة: ${product.category}`,
+    `عدد الصفحات: ${product.pages} صفحة`,
+    `السعر: ${product.price.toFixed(2)} ر.س`,
+  ];
+  return `https://wa.me/966567054778?text=${encodeURIComponent(lines.join("\n"))}`;
+}

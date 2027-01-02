@@ -6,7 +6,7 @@ import { products } from "./Home";
 import { trpc } from "@/lib/trpc";
 import PdfPreview from "@/components/PdfPreview";
 import { useCatalogProducts } from "@/lib/useCatalogProducts";
-import { activeDiscount, productBenefit, productRole, productTask, productTypeBadge } from "@/lib/catalogMeta";
+import { activeDiscount, productBenefit, productRole, productSection, productSectionRole, productTask, productTypeBadge, sectionVariants, whatsappOrderLink } from "@/lib/catalogMeta";
 
 const VIEWS = ["الغلاف", "صفحات داخلية", "المحتويات", "طريقة الاستلام"] as const;
 
@@ -22,6 +22,8 @@ export default function ProductDetail() {
   const [view, setView] = useState<(typeof VIEWS)[number]>("الغلاف");
   const [fav, setFav] = useState(() => { try { return (JSON.parse(localStorage.getItem("altamayyuz-favorites") || "[]") as number[]).includes(product.id); } catch { return false; } });
   const discount = activeDiscount(product.price, product.compareAtPrice, product.discountEndsAt);
+  const variants = sectionVariants(catalogProducts, product);
+  const section = productSection(product);
   if (!foundProduct) return <div dir="rtl" className="detail-page"><main className="detail-content"><section className="detail-copy"><h1>هذا المنتج غير متاح حاليًا</h1><p>أخفاه مدير المتجر أو لم يعد معروضًا للبيع.</p><Link href="/" className="primary-button">العودة للمتجر</Link></section></main></div>;
 
   const toggleFav = () => {
@@ -64,11 +66,18 @@ export default function ProductDetail() {
         <p className="benefit-line">{productBenefit(product)}</p>
         <p>{product.description}</p>
         <div className="price-row big"><strong className="price-now">{product.price.toFixed(2)} ر.س</strong>{discount && <><del className="price-was">{discount.compareAtPrice.toFixed(2)} ر.س</del><span className="discount-badge inline">خصم {discount.percent}%{discount.endsAt ? ` حتى ${discount.endsAt}` : ""}</span></>}<small>شامل الضريبة</small></div>
+        {variants["بنين"] && variants["بنات"] && <div className="variant-picker" aria-label="اختر النسخة"><span>اختر نسختك</span><div>{(["بنين", "بنات"] as const).map((sec) => <Link key={sec} href={`/product/${variants[sec]!.id}`} className={section === sec ? "variant-option selected" : "variant-option"} aria-pressed={section === sec}>{section === sec && <Check size={15} />} نسخة {sec}<small>{variants[sec]!.pages} صفحة · {variants[sec]!.price.toFixed(2)} ر.س</small></Link>)}</div></div>}
+        <div className="selection-badges" aria-label="ملخص الاختيار">{section && <span>نسخة {section}</span>}<span>{productSectionRole(product)}</span><span>{product.pages} صفحة</span><span>{product.price.toFixed(2)} ر.س</span></div>
+        <div className="file-cards" aria-label="ملفات المنتج">
+          <a className="file-card" href="#protected-preview"><span className="file-card-icon"><FileText size={20} /></span><span><strong>ملف Word قابل للتعديل</strong><small>{product.pages} صفحة</small></span><Eye size={18} /></a>
+          <a className="file-card" href="#protected-preview"><span className="file-card-icon"><FileText size={20} /></span><span><strong>نسخة PDF للطباعة</strong><small>{product.pages} صفحة · معاينة أول 3 صفحات</small></span><Eye size={18} /></a>
+        </div>
         <div className="detail-facts"><div><small>عدد الصفحات</small><strong>{product.pages} صفحة</strong></div><div><small>الملفات</small><strong>Word + PDF</strong></div><div><small>الدفع</small><strong>STC Pay فقط</strong></div></div>
         {bundle && <Link className="detail-bundle-link" href={`/product/${bundle.id}`}><Layers3 size={17} /><span>هذا السجل جزء من <strong>{bundle.title}</strong></span><ArrowRight size={14} /></Link>}
         <div className="detail-actions">
           <button className="primary-button" onClick={addToCart}><ShoppingBag size={17} /> أضف إلى السلة</button>
           <a className="outline-button detail-preview" href="#protected-preview"><Eye size={16} /> معاينة 3 صفحات</a>
+          <a className="whatsapp-order-button" href={whatsappOrderLink(product)} target="_blank" rel="noreferrer"><MessageCircle size={16} /> اطلبها عبر واتساب</a>
           <button className={`favorite-button static ${fav ? "active" : ""}`} onClick={toggleFav} aria-label="المفضلة"><Heart size={17} fill={fav ? "currentColor" : "none"} /></button>
         </div>
         <div className="detail-note"><ShieldCheck size={18} /><span>الدفع عبر STC Pay على رقم المتجر 0567054778، وبعد التأكيد تصلك روابط Word وPDF على جوالك وبريدك. للتواصل: <a href="https://wa.me/966567054778" target="_blank" rel="noreferrer">واتساب 0567054778</a></span></div>
