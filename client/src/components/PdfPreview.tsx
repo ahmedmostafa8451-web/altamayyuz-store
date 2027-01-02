@@ -31,9 +31,27 @@ export default function PdfPreview({ urls }: { urls: string[] }) {
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return; }
+    // Flipping must always land on the whole spread, never mid-page:
+    // reset every scroll position that could offset it.
+    requestAnimationFrame(() => {
+      const root = rootRef.current;
+      if (!root) return;
+      if (document.fullscreenElement === root) {
+        root.scrollTop = 0;
+        root.scrollLeft = 0;
+      } else {
+        root.scrollIntoView({ block: "start", behavior: "smooth" });
+      }
+    });
+  }, [current]);
+
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void rootRef.current?.requestFullscreen?.();
+    requestAnimationFrame(() => { if (rootRef.current) rootRef.current.scrollTop = 0; });
   };
 
   return (

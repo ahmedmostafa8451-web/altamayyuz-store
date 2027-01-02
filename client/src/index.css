@@ -456,3 +456,9 @@ a { color: inherit; text-decoration: none; }
 .pdf-preview-counter{color:#5c6b69;font-weight:700;font-size:13px}
 .pdf-preview:fullscreen{background:#122b3a;padding:22px;overflow:auto}
 @media(max-width:700px){.pdf-preview-spread{gap:7px}}
+
+/* Preview flip: whole pages always, never a zoomed middle slice */
+.pdf-preview{scroll-margin-top:110px}
+.pdf-preview-spread .pdf-preview-page img{width:100%;height:auto;max-height:76dvh;object-fit:contain;margin:0 auto}
+.pdf-preview:fullscreen .pdf-preview-spread .pdf-preview-page img{max-height:82dvh}
+.pdf-preview:fullscreen{scroll-behavior:auto}
