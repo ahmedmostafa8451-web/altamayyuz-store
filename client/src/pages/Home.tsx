@@ -6,7 +6,7 @@ import { trpc } from "@/lib/trpc";
 import PdfPreview from "@/components/PdfPreview";
 import { useCatalogProducts } from "@/lib/useCatalogProducts";
 import { getBundleLink } from "@/lib/catalogRelations";
-import { ROLES, STAGES, activeDiscount, matchesSearch, productBenefit, productRole, productTask, productTypeBadge, type Role } from "@/lib/catalogMeta";
+import { ROLES, SECTIONS, SECTION_ROLES, STAGES, activeDiscount, matchesSearch, productBenefit, productRole, productSection, productSectionRole, productTask, productTypeBadge, type Role, type Section } from "@/lib/catalogMeta";
 import {
   ArrowLeft,
   Award,
@@ -231,7 +231,8 @@ export default function Home() {
   const [formatFilter, setFormatFilter] = useState("الكل");
   const [sortKey, setSortKey] = useState<SortKey>("featured");
   const [tab, setTab] = useState("الكل");
-  const [openGroup, setOpenGroup] = useState<{ kind: "role" | "task" | "category"; value: string } | null>(null);
+  const [openGroup, setOpenGroup] = useState<{ kind: "role" | "task" | "category" | "section"; value: string; section?: Section; folder?: string } | null>(null);
+  const [activeSection, setActiveSection] = useState<Section | null>(null);
   const [showcaseTab, setShowcaseTab] = useState("الأكثر طلبًا");
   const [heroSlide, setHeroSlide] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
@@ -247,6 +248,8 @@ export default function Home() {
   useEffect(() => { const els = Array.from(document.querySelectorAll(".site-shell .section, .site-shell .learning-paths, .site-shell .support-paths, .site-shell .benefits-section, .site-shell .newsletter, .site-shell .research-section, .site-shell .supervisor-strip, .site-shell .stats-strip")); els.forEach((el) => el.classList.add("reveal")); const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("inview"); io.unobserve(e.target); } }), { threshold: 0.08 }); els.forEach((el) => io.observe(el)); return () => io.disconnect(); }, []);
   const scrollShowcase = (dir: number) => showcaseRef.current?.scrollBy({ left: dir * 560, behavior: "smooth" });
   const openGroupView = (kind: "role" | "task" | "category", value: string) => { setOpenGroup({ kind, value }); setRoleFilter(kind === "role" ? value as Role : "الكل"); setActiveCategory(kind === "category" ? value as Category : "الكل"); setSearch(""); setPriceFilter("all"); setStageFilter("كل المراحل"); setFormatFilter("الكل"); setTab("الكل"); setFavoritesOnly(false); requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("products")?.scrollIntoView({ behavior: "smooth", block: "start" }))); };
+  const openSection = (section: Section) => { setActiveSection(section); requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("section-folders")?.scrollIntoView({ behavior: "smooth", block: "start" }))); };
+  const openSectionFolder = (section: Section, folder: string) => { setActiveSection(section); setOpenGroup({ kind: "section", value: `قسم ال${section} — ${folder}`, section, folder }); setRoleFilter("الكل"); setActiveCategory("الكل"); setSearch(""); setPriceFilter("all"); setStageFilter("كل المراحل"); setFormatFilter("الكل"); setTab("الكل"); setFavoritesOnly(false); requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("products")?.scrollIntoView({ behavior: "smooth", block: "start" }))); };
   const closeGroupView = () => { setOpenGroup(null); setRoleFilter("الكل"); setActiveCategory("الكل"); setSearch(""); document.getElementById("groups")?.scrollIntoView({ behavior: "smooth" }); };
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [favorites, setFavorites] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem("altamayyuz-favorites") || "[]"); } catch { return []; } });
@@ -282,7 +285,7 @@ export default function Home() {
     researchChat.mutate({ messages: next });
   };
 
-  const filteredProducts = useMemo(() => filterAndSortProducts(catalogProducts, activeCategory, search, priceFilter, sortKey, { role: roleFilter, stage: stageFilter, format: formatFilter, favoritesOnly, favorites, tab }).filter((x) => !openGroup || openGroup.kind !== "task" || productTask(x) === openGroup.value), [catalogProducts, activeCategory, search, priceFilter, sortKey, roleFilter, stageFilter, formatFilter, favoritesOnly, favorites, tab, openGroup]);
+  const filteredProducts = useMemo(() => filterAndSortProducts(catalogProducts, activeCategory, search, priceFilter, sortKey, { role: roleFilter, stage: stageFilter, format: formatFilter, favoritesOnly, favorites, tab }).filter((x) => !openGroup || (openGroup.kind === "task" ? productTask(x) === openGroup.value : openGroup.kind === "section" ? productSection(x) === openGroup.section && productSectionRole(x) === openGroup.folder : true)), [catalogProducts, activeCategory, search, priceFilter, sortKey, roleFilter, stageFilter, formatFilter, favoritesOnly, favorites, tab, openGroup]);
   const TASKS = ["الاعتماد والتقويم", "الاختبارات النهائية", "الحضور والانضباط", "التخطيط والمتابعة", "تحليل النتائج", "حزم ومجمعات", "سجلات ونماذج"];
   const showcaseProducts = (showcaseTab === "المجمعات" ? catalogProducts.filter((x) => /مجمع|حزمة/.test(x.title)) : showcaseTab === "الجديدة" ? catalogProducts.filter((x) => x.category === "سجلات وبرامج جديدة" || x.category === "حزم التقويم الخارجي") : showcaseTab === "أقل من 50" ? catalogProducts.filter((x) => x.price < 50) : catalogProducts.filter((x) => x.featured)).slice(0, 8);
 
@@ -361,6 +364,8 @@ export default function Home() {
 
         
         <section className="supervisor-strip" aria-label="إشراف وإدارة المتجر"><picture><source srcSet="/ahmed-shabana.webp" type="image/webp" /><img className="supervisor-photo" src="/ahmed-shabana.png" alt="الأستاذ أحمد شبانه" width={1024} height={1024} decoding="async" /></picture><div className="supervisor-seal"><BookOpenCheck size={24} /></div><div className="supervisor-copy"><span className="section-kicker">إشراف وإدارة المتجر</span><h2>الأستاذ أحمد شبانه</h2><p>مدرب إدارة مدرسية معتمد يشرف على تطوير محتوى التميز لخدمة الميدان التعليمي</p></div><a className="supervisor-whatsapp" href={STORE_WHATSAPP} target="_blank" rel="noreferrer"><MessageCircle size={19} /> واتساب {STORE_PHONE}</a><span className="supervisor-badge"><BadgeCheck size={20} /> محتوى بإشراف تربوي</span></section>
+
+        <section className="section sections-section" id="sections"><div className="section-heading"><div><span className="section-kicker">ملفات الموقع مقسمة قسمين</span><h2>قسم البنين <em>وقسم البنات.</em></h2></div><p>اختر القسم، ثم مجلد الدور، تنزل إلى ملفاته مباشرة.</p></div><div className="section-grid">{SECTIONS.map((section) => <button key={section} className={`section-card ${activeSection === section ? "active" : ""}`} aria-pressed={activeSection === section} onClick={() => openSection(section)}><span className="section-card-icon"><GraduationCap size={30} /></span><strong>قسم ال{section}</strong><small>{catalogProducts.filter((x) => productSection(x) === section).length} ملفًا · اضغط لعرض مجلدات الأدوار</small><span className="task-group-open">عرض المجلدات <ChevronLeft size={15} /></span></button>)}</div>{activeSection && <div className="section-folders" id="section-folders"><h3>مجلدات قسم ال{activeSection}</h3><div className="task-group-grid">{SECTION_ROLES.map((folder) => <button key={folder} className={`task-group-card ${openGroup?.kind === "section" && openGroup.section === activeSection && openGroup.folder === folder ? "active" : ""}`} aria-pressed={openGroup?.kind === "section" && openGroup.section === activeSection && openGroup.folder === folder} onClick={() => openSectionFolder(activeSection, folder)}><span className="task-group-icon"><ClipboardList size={22} /></span><strong>{folder}</strong><small>{catalogProducts.filter((x) => productSection(x) === activeSection && productSectionRole(x) === folder).length} ملفًا</small><span className="task-group-open">عرض الملفات <ChevronLeft size={15} /></span></button>)}</div></div>}</section>
 
         <section className="section roles-section" id="groups"><div className="section-heading"><div><span className="section-kicker">تسوق بحسب دورك</span><h2>أقسامنا <em>حسب المهمة.</em></h2></div><p>اختر دورك لتصفية المنتجات المناسبة لعملك مباشرة.</p></div><div className="role-grid">{ROLES.map((role) => <button key={role} className={`role-card ${roleFilter === role ? "active" : ""}`} onClick={() => openGroupView("role", role)}><span className="role-avatar">{role.charAt(0)}</span><strong>{role}</strong><small>{catalogProducts.filter((x) => productRole(x) === role).length} سجلًا · اضغط لعرضها</small></button>)}</div>
         <div className="analysis-banner"><div><span className="section-kicker">ميزة التميز</span><h3><BarChart3 size={22} /> منصات التحليل — 23 أداة</h3><p>تحليل النتائج والتقويم الذاتي وخطط التحسين بجوار ملفاتك الإدارية، مع تحقق من قراءة الأرقام والمؤشرات قبل إخراج النسب.</p></div><a className="primary-button" href="/analysis">افتح منصات التحليل <ArrowLeft size={17} /></a></div></section>

@@ -90,3 +90,35 @@ export function activeDiscount(price: number, compareAtPrice?: number, discountE
   if (discountEndsAt && new Date(discountEndsAt) < now) return null;
   return { compareAtPrice, percent: Math.round((1 - price / compareAtPrice) * 100), endsAt: discountEndsAt };
 }
+
+// قسما الملفات الرئيسيان ومجلدات الأدوار داخل كل قسم.
+export const SECTIONS = ["بنين", "بنات"] as const;
+export type Section = (typeof SECTIONS)[number];
+export const SECTION_ROLES = ["سجلات الوكيل", "الموجه الطلابي", "الموجه الصحي", "الأمن والسلامة", "رائد النشاط", "المدير", "الخطة التشغيلية", "الاعتماد المدرسي والتقويم الذاتي", "أخرى"] as const;
+
+export function productSection(p: MetaInput): Section | null {
+  if (p.section === "بنين" || p.section === "بنات") return p.section;
+  const m = p.category.match(/^(بنين|بنات)\s*[-—]/);
+  if (m) return m[1] as Section;
+  if (/—\s*بنين\s*$/.test(p.title)) return "بنين";
+  if (/—\s*بنات\s*$/.test(p.title)) return "بنات";
+  return null;
+}
+
+export function productSectionRole(p: MetaInput): string {
+  if (p.role && (SECTION_ROLES as readonly string[]).includes(p.role)) return p.role;
+  const m = p.category.match(/^(?:بنين|بنات)\s*[-—]\s*(.+)$/);
+  if (m) {
+    const r = m[1].trim();
+    if ((SECTION_ROLES as readonly string[]).includes(r)) return r;
+    if (/موجه صحي|مرشد صحي|صحة/.test(r)) return "الموجه الصحي";
+    if (/أمن وسلامة|السلامة/.test(r)) return "الأمن والسلامة";
+    if (/موجه|توجيه/.test(r)) return "الموجه الطلابي";
+    if (/وكيل/.test(r)) return "سجلات الوكيل";
+    if (/رائد/.test(r)) return "رائد النشاط";
+    if (/مدير/.test(r)) return "المدير";
+    if (/خطة تشغيلية/.test(r)) return "الخطة التشغيلية";
+    if (/اعتماد|تقويم/.test(r)) return "الاعتماد المدرسي والتقويم الذاتي";
+  }
+  return "أخرى";
+}

@@ -17,7 +17,7 @@ describe("task group cards", () => {
     expect(css).toContain("#products{scroll-margin-top:110px}");
   });
   it("shows only that group's records, clearing other filters", () => {
-    expect(home).toContain('openGroup.kind !== "task" || productTask(x) === openGroup.value');
+    expect(home).toContain('openGroup.kind === "task" ? productTask(x) === openGroup.value');
     for (const reset of ['setSearch("")', 'setPriceFilter("all")', 'setStageFilter("كل المراحل")', 'setFormatFilter("الكل")', 'setTab("الكل")', "setFavoritesOnly(false)"])
       expect(home).toContain(reset);
   });

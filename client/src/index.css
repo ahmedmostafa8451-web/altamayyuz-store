@@ -421,3 +421,13 @@ a { color: inherit; text-decoration: none; }
 .coming-soon-badge{position:absolute;top:12px;inset-inline-start:12px;z-index:3;background:#b99760;color:#fff;font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px}.coming-soon-badge.inline{position:static;display:inline-block;margin:6px 0}
 
 #products{scroll-margin-top:110px}.task-group-card.active{border-color:var(--gold);box-shadow:0 14px 28px rgba(20,45,61,.16);outline:2px solid var(--gold);outline-offset:2px}
+.section-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;max-width:900px;margin:0 auto}
+.section-card{display:flex;flex-direction:column;align-items:center;gap:8px;padding:34px 20px;border:2px solid var(--line);border-radius:22px;background:linear-gradient(160deg,#fff,var(--cream));text-align:center;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.section-card:hover{transform:translateY(-5px);border-color:var(--gold);box-shadow:0 16px 32px rgba(20,45,61,.14)}
+.section-card.active{border-color:var(--gold);box-shadow:0 16px 32px rgba(20,45,61,.18);outline:2px solid var(--gold);outline-offset:2px}
+.section-card-icon{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--navy);color:var(--gold)}
+.section-card strong{color:var(--navy);font-size:24px}
+.section-card small{color:var(--muted);font-size:12px}
+.section-folders{max-width:1200px;margin:28px auto 0;scroll-margin-top:110px}
+.section-folders h3{color:var(--navy);font-size:20px;margin:0 0 14px}
+@media(max-width:640px){.section-grid{grid-template-columns:1fr}.section-card{padding:24px 16px}}
