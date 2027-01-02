@@ -4,6 +4,7 @@ const STORE_PHONE = "0567054778";
 const STORE_WHATSAPP = "https://wa.me/966567054778";
 import { trpc } from "@/lib/trpc";
 import PdfPreview from "@/components/PdfPreview";
+import AnnouncementsBar from "@/components/AnnouncementsBar";
 import { useCatalogProducts } from "@/lib/useCatalogProducts";
 import { getBundleLink } from "@/lib/catalogRelations";
 import { ROLES, SECTIONS, SECTION_ROLES, STAGES, activeDiscount, matchesSearch, productBenefit, productRole, productSection, productSectionRole, productTask, productTypeBadge, type Role, type Section } from "@/lib/catalogMeta";
@@ -333,6 +334,7 @@ export default function Home() {
       </header>
 
       <main id="top">
+        <AnnouncementsBar />
         <section className="hero-section" onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)}>
           <div className="hero-bg" aria-hidden="true"><i className="blob blob-a" /><i className="blob blob-b" /><i className="blob blob-c" /></div>
           <div className="hero-grid" key={heroSlide}>

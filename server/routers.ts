@@ -11,6 +11,7 @@ import { TRPCError } from "@trpc/server";
 import * as mammoth from "mammoth";
 import { createStcPayPayment, paymentConfigured } from "./commerce";
 import { convertWordToPdf, pdfNameFor } from "./convertWord";
+import { listAnnouncements, saveAnnouncements } from "./announcements";
 import { PDFDocument } from "pdf-lib";
 
 export const appRouter = router({
@@ -192,6 +193,11 @@ export const appRouter = router({
         const url = await storageGetSignedUrl(file.fileKey);
         return { url, fileName: file.fileName, mimeType: file.mimeType };
       }),
+  }),
+
+  announcements: router({
+    list: publicProcedure.query(() => listAnnouncements()),
+    save: adminProcedure.input(z.array(z.object({ id: z.string().min(1).max(80), title: z.string().trim().min(2).max(160), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), kind: z.string().trim().min(2).max(60), note: z.string().trim().max(160).optional() })).max(60)).mutation(({ input }) => saveAnnouncements(input)),
   }),
 
   payments: router({
