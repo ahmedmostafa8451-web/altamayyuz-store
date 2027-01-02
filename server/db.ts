@@ -253,12 +253,15 @@ export type ProductOverridePatch = {
   visible?: boolean;
   discountEndsAt?: string | null;
   pages?: number | null;
+  isCustom?: boolean;
+  section?: string;
+  role?: string;
 };
-type LocalProductOverride = { productId: number; title: string | null; priceHalalas: number | null; compareAtHalalas: number | null; description: string | null; category: string | null; visible: boolean | null; discountEndsAt: string | null; pages: number | null; updatedAt: string };
+type LocalProductOverride = { isCustom?: boolean | null; section?: string | null; role?: string | null; productId: number; title: string | null; priceHalalas: number | null; compareAtHalalas: number | null; description: string | null; category: string | null; visible: boolean | null; discountEndsAt: string | null; pages: number | null; updatedAt: string };
 const localOverridePath = () => path.resolve(process.env.DATA_DIR || "data", "product-overrides.json");
 async function readLocalOverrides(): Promise<LocalProductOverride[]> { try { return JSON.parse(await readFile(localOverridePath(), "utf8")); } catch { return []; } }
 async function writeLocalOverrides(rows: LocalProductOverride[]) { await mkdir(path.dirname(localOverridePath()), { recursive: true }); await writeFile(localOverridePath(), JSON.stringify(rows, null, 2)); }
-const normalizeOverride = (row: any) => ({
+const normalizeOverride = (row: any, hasFile = false) => ({
   productId: row.productId,
   title: row.title ?? null,
   price: row.priceHalalas == null ? null : row.priceHalalas / 100,
@@ -268,6 +271,11 @@ const normalizeOverride = (row: any) => ({
   visible: row.visible == null ? null : Boolean(row.visible),
   discountEndsAt: row.discountEndsAt ?? null,
   pages: row.pages ?? null,
+  isCustom: Boolean(row.isCustom),
+  section: row.section ?? null,
+  role: row.role ?? null,
+  hasFile,
+  comingSoon: !hasFile,
 });
 
 export async function listProductOverrides() {
@@ -280,7 +288,8 @@ export async function listProductOverrides() {
       if (!existing) rows.push({ productId: legacy.productId, title: legacy.title, priceHalalas: null, compareAtHalalas: null, description: null, category: null, visible: null, discountEndsAt: null, pages: null, updatedAt: legacy.updatedAt });
       else if (!existing.title) existing.title = legacy.title;
     }
-    return rows.map(normalizeOverride);
+    const fileIds = new Set((await readLocalFiles()).map((r) => r.productId));
+    return rows.map((row) => normalizeOverride(row, fileIds.has(row.productId)));
   }
   const rows = await db.select().from(productOverrides);
   const legacy = await db.select({ productId: productTitleOverrides.productId, title: productTitleOverrides.title }).from(productTitleOverrides);
@@ -290,7 +299,9 @@ export async function listProductOverrides() {
     if (!existing) merged.push({ productId: item.productId, title: item.title, priceHalalas: null, compareAtHalalas: null, description: null, category: null, visible: null, discountEndsAt: null, pages: null });
     else if (!existing.title) existing.title = item.title;
   }
-  return merged.map(normalizeOverride);
+  const fileRows = await db.select({ productId: productFiles.productId }).from(productFiles);
+  const fileIds = new Set(fileRows.map((r: any) => r.productId));
+  return merged.map((row: any) => normalizeOverride(row, fileIds.has(row.productId)));
 }
 
 export async function updateProductOverride(productId: number, patch: ProductOverridePatch) {
@@ -303,6 +314,9 @@ export async function updateProductOverride(productId: number, patch: ProductOve
   if (patch.visible !== undefined) values.visible = patch.visible;
   if (patch.discountEndsAt !== undefined) values.discountEndsAt = patch.discountEndsAt;
   if (patch.pages !== undefined) values.pages = patch.pages;
+  if (patch.isCustom !== undefined) values.isCustom = patch.isCustom;
+  if (patch.section !== undefined) values.section = patch.section.trim();
+  if (patch.role !== undefined) values.role = patch.role.trim();
   const db = await getDb();
   if (!db) {
     const rows = await readLocalOverrides();
@@ -311,12 +325,13 @@ export async function updateProductOverride(productId: number, patch: ProductOve
     const row = { ...base, ...values, updatedAt: new Date().toISOString() } as LocalProductOverride;
     if (existing >= 0) rows[existing] = row; else rows.push(row);
     await writeLocalOverrides(rows);
-    return normalizeOverride(row);
+    return normalizeOverride(row, (await readLocalFiles()).some((r) => r.productId === productId));
   }
   const { productId: _ignored, ...updateSet } = values;
   await db.insert(productOverrides).values(values as any).onDuplicateKeyUpdate({ set: { ...updateSet, updatedAt: new Date() } as any });
   const rows = await db.select().from(productOverrides).where(eq(productOverrides.productId, productId)).limit(1);
-  return normalizeOverride(rows[0]);
+  const fileRows = await db.select({ productId: productFiles.productId }).from(productFiles).where(eq(productFiles.productId, productId)).limit(1);
+  return normalizeOverride(rows[0], fileRows.length > 0);
 }
 
 export async function listProductTitles() {
@@ -326,4 +341,24 @@ export async function listProductTitles() {
 export async function renameProduct(productId: number, title: string) {
   const row = await updateProductOverride(productId, { title });
   return { productId, title: row.title as string };
+}
+
+export type CreateProductInput = { title: string; section: "بنين" | "بنات"; role: string; price: number; compareAtPrice?: number | null; description: string; visible?: boolean; discountEndsAt?: string | null };
+/** Creates a brand-new product (id >= 1000, clear of the built-in catalog)
+ * persisted like overrides, so it survives redeploys on the volume/DB. */
+export async function createProduct(input: CreateProductInput) {
+  const existing = await listProductOverrides();
+  const productId = Math.max(999, ...existing.map((row) => row.productId)) + 1;
+  return updateProductOverride(productId, {
+    title: input.title,
+    price: input.price,
+    compareAtPrice: input.compareAtPrice ?? null,
+    description: input.description,
+    category: `${input.section} - ${input.role}`,
+    visible: input.visible ?? true,
+    discountEndsAt: input.discountEndsAt ?? null,
+    isCustom: true,
+    section: input.section,
+    role: input.role,
+  });
 }

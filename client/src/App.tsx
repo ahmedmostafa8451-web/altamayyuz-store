@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { Volume2, VolumeX } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
@@ -9,6 +11,7 @@ import Admin from "./pages/Admin";
 import ProductDetail from "@/pages/ProductDetail";
 import Account from "@/pages/Account";
 import Analysis from "@/pages/Analysis";
+import { installUiSounds, readMuted, writeMuted } from "@/lib/uiSounds";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -33,6 +36,8 @@ function Router() {
 // - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
 
 function App() {
+  const [muted, setMuted] = useState(() => readMuted());
+  useEffect(() => installUiSounds(), []);
   return (
     <ErrorBoundary>
       <ThemeProvider
@@ -42,6 +47,16 @@ function App() {
         <TooltipProvider>
           <Toaster />
           <Router />
+          <button
+            type="button"
+            className="ui-sound-toggle"
+            aria-label={muted ? "تشغيل أصوات التصفح" : "كتم أصوات التصفح"}
+            aria-pressed={muted}
+            title={muted ? "تشغيل أصوات التصفح" : "كتم أصوات التصفح"}
+            onClick={() => { const next = !muted; setMuted(next); writeMuted(next); }}
+          >
+            {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+          </button>
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>

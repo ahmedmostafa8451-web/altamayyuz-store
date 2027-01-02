@@ -48,9 +48,10 @@ export function matchesSearch(haystack: string, query: string): boolean {
   return terms.some((t) => text.includes(t));
 }
 
-type MetaInput = { title: string; category: string; description: string; pages: number; bundleId?: number; recordsCount?: number; powerpoint?: boolean; stage?: string; year?: string };
+type MetaInput = { role?: string; section?: string; title: string; category: string; description: string; pages: number; bundleId?: number; recordsCount?: number; powerpoint?: boolean; stage?: string; year?: string };
 
 export function productRole(p: MetaInput): Role {
+  if (p.role) { if (/رائد/.test(p.role)) return "رائد نشاط"; if (/موجه|توجيه/.test(p.role)) return "موجه طلابي"; if (/وكيل/.test(p.role)) return "وكيل مدرسة"; if (/معلم/.test(p.role)) return "معلم"; return "مدير مدرسة"; }
   const t = `${p.title} ${p.category}`;
   if (/رائد النشاط|الأنشطة|النشاط|الإذاعة|مسابقات|الأيام والمناسبات/.test(t)) return "رائد نشاط";
   if (/التوجيه|الإرشاد|الموجه|الوعي الفكري|حقوق المتعلمين|قيمنا|السلوك المتميز|الدعم التعليمي/.test(t)) return "موجه طلابي";

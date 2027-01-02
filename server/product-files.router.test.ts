@@ -16,7 +16,7 @@ vi.mock("./convertWord", () => ({
   }),
   pdfNameFor: (name: string) => name.replace(/\.docx?$/i, ".pdf"),
 }));
-vi.mock("./db", () => ({ createOrder: vi.fn(), getOrderItems: vi.fn(), listOrders: vi.fn(), getProductFile: mocks.getProductFile, listProductFiles: vi.fn(async () => []), upsertProductFile: mocks.upsertProductFile, listCustomerPurchases: vi.fn(async () => []), getCustomerDownload: vi.fn(async () => undefined), listProductTitles: vi.fn(async () => []), renameProduct: vi.fn(), listProductOverrides: vi.fn(async () => []), updateProductOverride: vi.fn(), deleteProductFiles: vi.fn(async () => [{ productId: 1, kind: "word", fileKey: "private/sample.docx" }, { productId: 1, kind: "pdf", fileKey: "private/sample.pdf" }]) }));
+vi.mock("./db", () => ({ createOrder: vi.fn(), getOrderItems: vi.fn(), listOrders: vi.fn(), getProductFile: mocks.getProductFile, listProductFiles: vi.fn(async () => []), upsertProductFile: mocks.upsertProductFile, listCustomerPurchases: vi.fn(async () => []), getCustomerDownload: vi.fn(async () => undefined), listProductTitles: vi.fn(async () => []), renameProduct: vi.fn(), listProductOverrides: vi.fn(async () => []), updateProductOverride: vi.fn(), createProduct: vi.fn(async (input: any) => ({ productId: 1000, ...input, category: `${input.section} - ${input.role}`, isCustom: true, comingSoon: true })), deleteProductFiles: vi.fn(async () => [{ productId: 1, kind: "word", fileKey: "private/sample.docx" }, { productId: 1, kind: "pdf", fileKey: "private/sample.pdf" }]) }));
 
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
@@ -50,11 +50,17 @@ describe("product file router procedures", () => {
     expect(mocks.upsertProductFile).toHaveBeenCalledWith(expect.objectContaining({ status: "ready" }));
   });
 
-  it("rejects non-Word files and Word files larger than 8MB through the upload procedure", async () => {
+  it("rejects non-Word files and Word files larger than 40MB through the upload procedure", async () => {
     const caller = appRouter.createCaller(context("admin"));
     await expect(caller.files.upload({ ...baseInput, fileName: "sample.pdf", mimeType: "application/pdf" as never })).rejects.toThrow();
-    const oversized = Buffer.alloc(8 * 1024 * 1024 + 1).toString("base64");
+    const oversized = Buffer.alloc(40 * 1024 * 1024 + 1).toString("base64");
     await expect(caller.files.upload({ ...baseInput, base64: oversized })).rejects.toThrow(/حجم الملف/);
+  });
+
+  it("lets only the admin create a new product in boys/girls sections", async () => {
+    const input = { title: "سجل التبليغات", section: "بنين" as const, role: "سجلات الوكيل", price: 40, compareAtPrice: 60, description: "سجل تبليغات" };
+    await expect(appRouter.createCaller(context("user")).products.create(input)).rejects.toThrow(/permission/i);
+    await expect(appRouter.createCaller(context("admin")).products.create(input)).resolves.toMatchObject({ productId: 1000, category: "بنين - سجلات الوكيل", comingSoon: true });
   });
 
   it("lets only the admin delete a product file", async () => {

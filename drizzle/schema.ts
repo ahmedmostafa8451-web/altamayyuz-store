@@ -94,6 +94,10 @@ export const productOverrides = mysqlTable("productOverrides", {
   discountEndsAt: varchar("discountEndsAt", { length: 10 }),
   /** Actual page count of the uploaded file, set automatically on upload. */
   pages: int("pages"),
+  /** True for products created in admin (not in the built-in catalog). */
+  isCustom: boolean("isCustom"),
+  section: varchar("section", { length: 20 }),
+  role: varchar("role", { length: 120 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });

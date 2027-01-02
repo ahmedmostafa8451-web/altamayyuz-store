@@ -2,9 +2,9 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { createOrder, getOrderItems, listOrders, listCustomerPurchases, getCustomerDownload, getProductFile, listProductFiles, upsertProductFile, listProductTitles, renameProduct, listProductOverrides, updateProductOverride, deleteProductFiles } from "./db";
+import { createOrder, getOrderItems, listOrders, listCustomerPurchases, getCustomerDownload, getProductFile, listProductFiles, upsertProductFile, listProductTitles, renameProduct, listProductOverrides, updateProductOverride, deleteProductFiles, createProduct } from "./db";
 import { storageDelete, storageGetSignedUrl, storagePut } from "./storage";
-import { toProtectedPreview, validateWordUpload } from "./productFilesValidation";
+import { MAX_UPLOAD_BYTES, toProtectedPreview, validateWordUpload } from "./productFilesValidation";
 import { invokeLLM } from "./_core/llm";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -70,6 +70,21 @@ export const appRouter = router({
         const { productId, ...patch } = input;
         return updateProductOverride(productId, patch);
       }),
+    create: adminProcedure
+      .input(z.object({
+        title: z.string().trim().min(2).max(255),
+        section: z.enum(["بنين", "بنات"]),
+        role: z.string().trim().min(2).max(120),
+        price: z.number().positive().max(100000),
+        compareAtPrice: z.number().positive().max(100000).nullable().optional(),
+        description: z.string().trim().min(2).max(2000),
+        visible: z.boolean().optional(),
+        discountEndsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+      }))
+      .mutation(({ input }) => {
+        if (input.compareAtPrice != null && input.compareAtPrice <= input.price) throw new Error("السعر قبل الخصم يجب أن يكون أكبر من سعر البيع");
+        return createProduct(input);
+      }),
     titles: publicProcedure.query(() => listProductTitles()),
     rename: adminProcedure
       .input(z.object({ productId: z.number().int().positive(), title: z.string().trim().min(2).max(255) }))
@@ -82,7 +97,7 @@ export const appRouter = router({
         productId: z.number().int().positive(),
         fileName: z.string().regex(/^[^/\\\\]+\.(docx?|pdf)$/i),
         mimeType: z.enum(["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword", "application/pdf"]),
-        base64: z.string().min(100).max(11_500_000),
+        base64: z.string().min(100).max(56_000_000),
         previewText: z.string().max(4000).optional(),
         replace: z.boolean().optional(),
       }))
@@ -91,7 +106,7 @@ export const appRouter = router({
         const data = Buffer.from(raw, "base64");
         const kind = input.mimeType === "application/pdf" ? "pdf" as const : "word" as const;
         if (kind === "word") validateWordUpload(input.fileName, input.mimeType, data.length);
-        else if (!input.fileName.toLowerCase().endsWith(".pdf") || data.length <= 0 || data.length > 8 * 1024 * 1024 || data.subarray(0, 4).toString() !== "%PDF") throw new Error("ملف PDF غير صالح أو أكبر من 8 ميجابايت");
+        else if (!input.fileName.toLowerCase().endsWith(".pdf") || data.length <= 0 || data.length > MAX_UPLOAD_BYTES || data.subarray(0, 4).toString() !== "%PDF") throw new Error("ملف PDF غير صالح أو أكبر من 40 ميجابايت");
         let derivedPreview = input.previewText?.trim() || "";
         if (!derivedPreview && input.fileName.toLowerCase().endsWith(".docx")) {
           try {

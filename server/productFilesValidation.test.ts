@@ -5,7 +5,8 @@ describe("product file validation", () => {
   it("accepts valid Word files and rejects invalid type or size", () => {
     expect(validateWordUpload("سجل.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 1024)).toBe(true);
     expect(() => validateWordUpload("سجل.pdf", "application/pdf", 1024)).toThrow();
-    expect(() => validateWordUpload("سجل.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 9 * 1024 * 1024)).toThrow();
+    expect(validateWordUpload("سجل.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 31 * 1024 * 1024)).toBe(true);
+    expect(() => validateWordUpload("سجل.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 41 * 1024 * 1024)).toThrow();
   });
 
   it("returns a protected preview without storage key or full file URL", () => {

@@ -59,7 +59,7 @@ export default function ProductDetail() {
       </section>
       <section className="detail-copy buy-column">
         <span className="product-category">{product.category} · {productTask(product)} · {productRole(product)}</span>
-        <h1>{product.title}</h1>
+        <h1>{product.title}</h1>{product.comingSoon && <span className="coming-soon-badge inline">قريباً سيتم التحميل</span>}
         <div className="rating-row"><span className="stars">{[1,2,3,4,5].map((i) => <Star key={i} size={15} />)}</span><small>لا تقييمات موثقة بعد — كن أول من يقيّم بعد الشراء</small></div>
         <p className="benefit-line">{productBenefit(product)}</p>
         <p>{product.description}</p>

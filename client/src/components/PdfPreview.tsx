@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { playUiSound } from "@/lib/uiSounds";
 
 /**
  * View-only protected preview.
@@ -8,6 +9,9 @@ import { Loader2 } from "lucide-react";
  * download or print UI ever reaches the browser.
  */
 export default function PdfPreview({ urls }: { urls: string[] }) {
+  // Opening/viewing a file preview gets its own soft sound — but only
+  // after the visitor has interacted and unless they muted UI sounds.
+  useEffect(() => { playUiSound("preview"); }, []);
   const [loaded, setLoaded] = useState<Record<number, boolean>>({});
   const [failed, setFailed] = useState<Record<number, boolean>>({});
   const visible = urls.map((url, index) => ({ url, index })).filter(({ index }) => !failed[index]);
